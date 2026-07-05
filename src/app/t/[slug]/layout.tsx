@@ -101,7 +101,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
           ]
         : [
             {
-              url: "/og-image.png",
+              url: "/og-image.jpg",
               width: 1200,
               height: 630,
               alt: title,
@@ -112,7 +112,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       card: "summary_large_image",
       title,
       description,
-      images: tournament.bannerUrl ? [tournament.bannerUrl] : ["/og-image.png"],
+      images: tournament.bannerUrl ? [tournament.bannerUrl] : ["/og-image.jpg"],
     },
     alternates: {
       canonical: `/t/${slug}`,

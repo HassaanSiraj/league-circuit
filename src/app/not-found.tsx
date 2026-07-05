@@ -13,7 +13,7 @@ export default function NotFound() {
         {/* Cyber-styled image wrapper with glow and lift animation */}
         <div className="animate-rise relative mx-auto aspect-square w-72 overflow-hidden rounded-2xl border border-primary/20 bg-card p-1 shadow-[0_0_50px_-12px_var(--color-primary)] sm:w-80">
           <Image
-            src="/not-found.png"
+            src="/not-found.jpg"
             alt="404 - Lost Connection"
             fill
             className="rounded-xl object-cover opacity-90 transition-transform duration-500 hover:scale-105"

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Gamepad2, LayoutDashboard, LogOut, Trophy, User, UserCog, Users } from "lucide-react";
+import { Gamepad2, GitPullRequest, LayoutDashboard, LogOut, Trophy, User, UserCog, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -20,6 +20,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/players", label: t("common.players"), icon: User },
     { href: "/admin/games", label: t("common.games"), icon: Gamepad2 },
     { href: "/admin/profile", label: t("common.profile"), icon: UserCog },
+    { href: "/open-source", label: t("common.openSource"), icon: GitPullRequest },
   ];
 
   return (

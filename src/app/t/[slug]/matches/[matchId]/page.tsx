@@ -113,7 +113,7 @@ export async function generateMetadata({
           ]
         : [
             {
-              url: "/og-image.png",
+              url: "/og-image.jpg",
               width: 1200,
               height: 630,
               alt: title,
@@ -124,7 +124,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title,
       description,
-      images: bannerUrl ? [bannerUrl] : ["/og-image.png"],
+      images: bannerUrl ? [bannerUrl] : ["/og-image.jpg"],
     },
     alternates: {
       canonical: `/t/${slug}/matches/${matchId}`,

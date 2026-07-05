@@ -44,6 +44,7 @@ export const zh = {
     emptyTournaments: "暂无数据 - 创建您的第一个赛事。",
     theme: "主题",
     language: "语言",
+    openSource: "开源",
   },
   marketing: {
     features: "功能",
@@ -52,6 +53,13 @@ export const zh = {
     privacy: "隐私政策",
     terms: "服务条款",
     github: "GitHub",
+    openSource: "开源",
+    openSourceTitle: "开源与协作",
+    openSourceSubtitle: "LeagueCircuit 是 100% 开源的社区项目。我们欢迎开发者、设计师和赛事组织者与我们共同协作。",
+    viewOnGithub: "在 GitHub 上查看",
+    collaborationTitle: "如何协作",
+    collaborationIntro: "无论您是修复 Bug、提出新功能建议，还是翻译文本，都有许多参与进来的方式。",
+    techStackTitle: "对开发者友好的技术栈",
     tagline: "开源 · 专为电竞打造",
     heroTitle: "举办真正有人看的电竞赛事",
     heroSubtitle:

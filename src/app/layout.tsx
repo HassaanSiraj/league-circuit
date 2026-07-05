@@ -179,7 +179,7 @@ export const metadata: Metadata = {
     url: siteUrl,
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.jpg",
         width: 1200,
         height: 630,
         alt: "LeagueCircuit - Tournament Management",
@@ -194,7 +194,7 @@ export const metadata: Metadata = {
     },
     description:
       "Open-source esports tournament management - PUBG, CS2, Valorant, Dota 2, and more. Brackets, live scores, scorecards, and standings.",
-    images: ["/og-image.png"],
+    images: ["/og-image.jpg"],
   },
   alternates: {
     canonical: "./",

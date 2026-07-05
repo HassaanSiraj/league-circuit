@@ -44,6 +44,7 @@ export const fr = {
     emptyTournaments: "Rien pour le moment - créez votre premier tournoi.",
     theme: "Thème",
     language: "Langue",
+    openSource: "Open Source",
   },
   marketing: {
     features: "Fonctionnalités",
@@ -52,6 +53,15 @@ export const fr = {
     privacy: "Confidentialité",
     terms: "Conditions",
     github: "GitHub",
+    openSource: "Open Source",
+    openSourceTitle: "Open Source & Collaboration",
+    openSourceSubtitle:
+      "LeagueCircuit est 100% open source et conçu pour la communauté. Les développeurs, designers et organisateurs de tournois sont les bienvenus pour collaborer avec nous.",
+    viewOnGithub: "Voir sur GitHub",
+    collaborationTitle: "Comment collaborer",
+    collaborationIntro:
+      "Que vous souhaitiez corriger des bugs, proposer de nouvelles fonctionnalités ou traduire des textes, il y a de nombreuses façons de participer.",
+    techStackTitle: "Une stack moderne et accessible",
     tagline: "open-source · spécialisé e-sport",
     heroTitle: "Organisez des tournois que les gens regardent vraiment",
     heroSubtitle:
