@@ -1,0 +1,39 @@
+name: Deploy
+
+# Deployments are handled by the platforms' own GitHub integrations:
+#   - web app  -> Vercel
+#   - sockets/ -> Deno Deploy (app platform, auto-builds on push)
+# This workflow re-runs CI on main and applies pending database migrations.
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  migrate:
+    name: Apply database migrations
+    needs: ci
+    runs-on: ubuntu-latest
+    env:
+      # direct (non-pooled) Supabase connection — set it as a repository secret
+      DIRECT_URL: ${{ secrets.DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: prisma migrate deploy
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::warning::DIRECT_URL secret not set — skipping migrations. Run 'npx prisma migrate deploy' manually."
+            exit 0
+          fi
+          npx prisma migrate deploy

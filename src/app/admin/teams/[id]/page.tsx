@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, X } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { addMember, removeMember } from "@/app/actions/teams";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { ConfirmButton } from "@/components/confirm-button";
+import { EntityAvatar } from "@/components/entity-avatar";
+import { NativeSelect } from "@/components/native-select";
+import { PlayerPicker } from "@/components/player-picker";
+import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+export default async function TeamDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const team = await prisma.team.findUnique({
+    where: { id },
+    include: {
+      members: { include: { player: true }, orderBy: { joinedAt: "asc" } },
+      registrations: { include: { tournament: { include: { game: true } } } },
+    },
+  });
+  if (!team) notFound();
+
+  const availablePlayers = await prisma.player.findMany({
+    where: { id: { notIn: team.members.map((m) => m.playerId) } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, nickname: true, country: true, avatarUrl: true },
+  });
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <Link href="/admin/teams" className="text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-5" />
+        </Link>
+        <EntityAvatar src={team.logoUrl} name={team.name} className="size-10" />
+        <div>
+          <h1 className="text-2xl font-semibold">
+            {team.name}
+            {team.tag && <span className="ml-2 text-sm text-muted-foreground">[{team.tag}]</span>}
+          </h1>
+          {team.country && <p className="text-sm text-muted-foreground">{team.country}</p>}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Roster</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {team.members.map((m) => (
+              <div key={m.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-sm">
+                <div className="flex items-center gap-2">
+                  <EntityAvatar src={m.player.avatarUrl} name={m.player.name} className="size-6" />
+                  <span className="font-medium">{m.player.nickname ?? m.player.name}</span>
+                  {m.role !== "PLAYER" && <Badge variant="outline">{m.role.toLowerCase()}</Badge>}
+                </div>
+                <ConfirmButton variant="ghost" size="icon-xs" action={removeMember.bind(null, m.id, team.id)}>
+                  <X className="size-3.5" />
+                </ConfirmButton>
+              </div>
+            ))}
+            {team.members.length === 0 && <p className="text-sm text-muted-foreground">No players yet.</p>}
+            <ActionForm
+              action={addMember.bind(null, team.id)}
+              className="flex items-end gap-2"
+              successMessage="Player added"
+            >
+              <div className="grid flex-1 gap-1">
+                <PlayerPicker players={availablePlayers} />
+              </div>
+              <NativeSelect name="role" defaultValue="PLAYER" className="w-32">
+                <option value="PLAYER">Player</option>
+                <option value="CAPTAIN">Captain</option>
+                <option value="SUBSTITUTE">Sub</option>
+                <option value="COACH">Coach</option>
+              </NativeSelect>
+              <SubmitButton size="sm" variant="outline">
+                Add
+              </SubmitButton>
+            </ActionForm>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Tournaments</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+            {team.registrations.length === 0 && (
+              <p className="text-sm text-muted-foreground">Not registered anywhere yet.</p>
+            )}
+            {team.registrations.map((r) => (
+              <Link
+                key={r.id}
+                href={`/admin/tournaments/${r.tournamentId}`}
+                className="flex items-center justify-between rounded-md border px-3 py-2 text-sm transition-colors hover:border-primary"
+              >
+                <div>
+                  <p className="font-medium">{r.tournament.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {r.tournament.game.name}
+                    {r.finalRank ? ` · finished #${r.finalRank}` : ""}
+                  </p>
+                </div>
+                <StatusBadge status={r.tournament.status} />
+              </Link>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

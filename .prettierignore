@@ -1,0 +1,6 @@
+src/generated/
+sockets/
+.next/
+node_modules/
+prisma/migrations/
+*.md
