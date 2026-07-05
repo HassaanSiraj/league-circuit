@@ -1,56 +1,50 @@
-import type { Metadata } from "next";
+import { getServerTranslation } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Terms of service" };
+export async function generateMetadata() {
+  const { t } = await getServerTranslation();
+  return {
+    title: t("terms.title"),
+    description:
+      "LeagueCircuit's terms of service. Understand the rules, rights, and responsibilities when using our esports tournament management platform.",
+  };
+}
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const { t } = await getServerTranslation();
+
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Terms of service</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Last updated: July 2026</p>
+      <h1 className="text-3xl font-semibold tracking-tight">{t("terms.title")}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{t("terms.lastUpdated")}</p>
 
       <div className="mt-8 space-y-8 text-sm leading-relaxed text-muted-foreground [&_h2]:text-base [&_h2]:font-semibold [&_h2]:text-foreground">
         <section>
-          <h2>The service</h2>
-          <p className="mt-2">
-            LeagueCircuit lets organizers host and manage tournaments and lets spectators watch them. The software is
-            open source under the MIT license and the service is provided free of charge, &quot;as is&quot;, without
-            warranty of any kind.
-          </p>
+          <h2>{t("terms.sec1Title")}</h2>
+          <p className="mt-2">{t("terms.sec1Text")}</p>
         </section>
 
         <section>
-          <h2>Organizer responsibilities</h2>
+          <h2>{t("terms.sec2Title")}</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Only add players and teams with their knowledge and consent.</li>
-            <li>Keep your account credentials and private-tournament passwords safe.</li>
-            <li>You are responsible for the content of your tournaments — names, images, rules, and descriptions.</li>
+            <li>{t("terms.sec2Item1")}</li>
+            <li>{t("terms.sec2Item2")}</li>
+            <li>{t("terms.sec2Item3")}</li>
           </ul>
         </section>
 
         <section>
-          <h2>Acceptable use</h2>
-          <p className="mt-2">
-            Don&apos;t use the service to host unlawful content, harass people, impersonate others, or attempt to
-            disrupt the platform (including probing the realtime relay or other users&apos; tournaments). We may remove
-            content or accounts that break these rules.
-          </p>
+          <h2>{t("terms.sec3Title")}</h2>
+          <p className="mt-2">{t("terms.sec3Text")}</p>
         </section>
 
         <section>
-          <h2>Liability</h2>
-          <p className="mt-2">
-            To the maximum extent permitted by law, the operators and contributors of LeagueCircuit are not liable for
-            any damages arising from the use of, or inability to use, the service — including data loss, disputes over
-            match results, or prize distribution. Tournament prizes are entirely between organizers and participants.
-          </p>
+          <h2>{t("terms.sec4Title")}</h2>
+          <p className="mt-2">{t("terms.sec4Text")}</p>
         </section>
 
         <section>
-          <h2>Changes</h2>
-          <p className="mt-2">
-            We may update these terms; the date above reflects the latest revision. Continued use of the service after a
-            change means you accept the updated terms.
-          </p>
+          <h2>{t("terms.sec5Title")}</h2>
+          <p className="mt-2">{t("terms.sec5Text")}</p>
         </section>
       </div>
     </main>

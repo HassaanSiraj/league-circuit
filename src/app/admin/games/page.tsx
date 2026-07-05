@@ -6,11 +6,17 @@ import { EntityAvatar } from "@/components/entity-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { GameForm } from "./game-form";
+import { getServerTranslation } from "@/lib/i18n";
 
-const KIND_LABEL: Record<string, string> = {
-  HEAD_TO_HEAD: "Head to head",
-  BATTLE_ROYALE: "Battle royale",
-  FREE_FOR_ALL: "Free for all",
+export async function generateMetadata() {
+  const { t } = await getServerTranslation();
+  return { title: t("common.games") };
+}
+
+const kindMap: Record<string, string> = {
+  HEAD_TO_HEAD: "games.kindHeadToHead",
+  BATTLE_ROYALE: "games.kindBattleRoyale",
+  FREE_FOR_ALL: "games.kindFreeForAll",
 };
 
 export default async function GamesPage() {
@@ -18,17 +24,17 @@ export default async function GamesPage() {
     orderBy: { name: "asc" },
     include: { _count: { select: { tournaments: true } } },
   });
+  const { t } = await getServerTranslation();
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Games</h1>
+        <h1 className="text-2xl font-semibold">{t("common.games")}</h1>
         <GameForm />
       </div>
       <Card>
         <CardContent className="grid gap-2">
-          {games.length === 0 && (
-            <p className="text-sm text-muted-foreground">No games yet — add one, or run `npm run seed`.</p>
-          )}
+          {games.length === 0 && <p className="text-sm text-muted-foreground">{t("games.emptyGames")}</p>}
           {games.map((g) => (
             <div key={g.id} className="flex items-center justify-between rounded-md border px-4 py-2 text-sm">
               <div className="flex items-center gap-3">
@@ -36,18 +42,22 @@ export default async function GamesPage() {
                 <div>
                   <p className="font-medium">{g.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    {KIND_LABEL[g.kind]}
+                    {t(kindMap[g.kind] || "games.kindHeadToHead")}
                     {g.teamSize ? ` · ${g.teamSize}v${g.teamSize}` : ""}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {g._count.tournaments > 0 && <Badge variant="secondary">{g._count.tournaments} tournaments</Badge>}
+                {g._count.tournaments > 0 && (
+                  <Badge variant="secondary">
+                    {g._count.tournaments} {t("common.tournaments").toLowerCase()}
+                  </Badge>
+                )}
                 <GameForm game={g} />
                 <ConfirmButton
                   variant="ghost"
                   size="icon-sm"
-                  confirmText={`Delete ${g.name}? This deletes its tournaments too.`}
+                  confirmText={t("games.deleteConfirm", { name: g.name })}
                   action={deleteGame.bind(null, g.id)}
                 >
                   <Trash2 className="size-4 text-destructive" />

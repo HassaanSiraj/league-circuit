@@ -1,4 +1,4 @@
-// Pure pairing/bracket math — no DB access. Actions in src/app/actions/stages.ts
+// Pure pairing/bracket math - no DB access. Actions in src/app/actions/stages.ts
 // turn these into Match rows.
 
 export type Pair = [string, string]; // [teamA, teamB] tournamentTeamIds

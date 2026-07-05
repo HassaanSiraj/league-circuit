@@ -30,7 +30,7 @@ const EXT_BY_TYPE: Record<string, string> = {
   "image/avif": "avif",
 };
 
-// dev fallback: save to public/uploads/ and serve locally. Dev-only on purpose —
+// dev fallback: save to public/uploads/ and serve locally. Dev-only on purpose -
 // serverless filesystems (Vercel) are ephemeral, so production needs Cloudinary.
 async function saveLocally(file: File) {
   const ext = EXT_BY_TYPE[file.type];
@@ -42,7 +42,7 @@ async function saveLocally(file: File) {
   return NextResponse.json({ url: `/uploads/${name}` });
 }
 
-// signed Cloudinary upload via REST — no SDK needed
+// signed Cloudinary upload via REST - no SDK needed
 export async function POST(req: Request) {
   if (!(await getAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

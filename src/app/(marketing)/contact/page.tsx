@@ -1,44 +1,48 @@
-import type { Metadata } from "next";
-import { Bug, GitPullRequest, Mail } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Bug, GitPullRequest } from "lucide-react";
+import { submitContact } from "@/app/actions/contact";
+import { ActionForm, SubmitButton } from "@/components/action-form";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { getServerTranslation } from "@/lib/i18n";
 
-export const metadata: Metadata = { title: "Contact" };
+export async function generateMetadata() {
+  const { t } = await getServerTranslation();
+  return {
+    title: t("contact.title"),
+    description:
+      "Get in touch with LeagueCircuit. Report bugs, suggest new features, or contact the project maintainers.",
+  };
+}
 
-// ponytail: update these once the repo/domain are public
 const GITHUB_URL = "https://github.com";
-const CONTACT_EMAIL = "hello@leaguecircuit.app";
 
-const channels = [
-  {
-    icon: Bug,
-    title: "Bugs & feature requests",
-    text: "The fastest way to get something fixed or built — open an issue on GitHub with steps to reproduce or a short description of the idea.",
-    href: `${GITHUB_URL}/issues`,
-    label: "Open an issue",
-  },
-  {
-    icon: GitPullRequest,
-    title: "Contributing",
-    text: "LeagueCircuit is open source under the MIT license. Fork it, improve it, and send a pull request — the README has the checks CI runs.",
-    href: GITHUB_URL,
-    label: "View the repository",
-  },
-  {
-    icon: Mail,
-    title: "Everything else",
-    text: "Questions about running your own instance, privacy requests, or anything that doesn't fit an issue tracker.",
-    href: `mailto:${CONTACT_EMAIL}`,
-    label: CONTACT_EMAIL,
-  },
-];
+export default async function ContactPage() {
+  const { t } = await getServerTranslation();
 
-export default function ContactPage() {
+  const channels = [
+    {
+      icon: Bug,
+      title: t("contact.bugsTitle"),
+      text: t("contact.bugsText"),
+      href: `${GITHUB_URL}/issues`,
+      label: t("contact.bugsCta"),
+    },
+    {
+      icon: GitPullRequest,
+      title: t("contact.contributingTitle"),
+      text: t("contact.contributingText"),
+      href: GITHUB_URL,
+      label: t("contact.contributingCta"),
+    },
+  ];
+
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Contact</h1>
-      <p className="mt-2 text-muted-foreground">
-        LeagueCircuit is a community-run open-source project. Pick the channel that fits:
-      </p>
+    <main className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <h1 className="text-3xl font-semibold tracking-tight">{t("contact.title")}</h1>
+      <p className="mt-2 text-muted-foreground">{t("contact.subtitle")}</p>
+
       <div className="mt-8 grid gap-4">
         {channels.map(({ icon: Icon, title, text, href, label }) => (
           <Card key={title}>
@@ -56,6 +60,39 @@ export default function ContactPage() {
             </CardContent>
           </Card>
         ))}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("contact.sendMessage")}</CardTitle>
+            <CardDescription>{t("contact.sendMessageText")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ActionForm
+              action={submitContact}
+              className="grid gap-4"
+              successMessage={t("contact.successMsg")}
+              resetOnSuccess
+            >
+              {/* honeypot: hidden from humans, bots fill it and get silently dropped */}
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="c-name">{t("contact.nameLabel")}</Label>
+                  <Input id="c-name" name="name" required />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="c-email">{t("contact.emailLabel")}</Label>
+                  <Input id="c-email" name="email" type="email" required />
+                </div>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="c-message">{t("contact.messageLabel")}</Label>
+                <Textarea id="c-message" name="message" rows={5} required maxLength={5000} />
+              </div>
+              <SubmitButton className="justify-self-start">{t("contact.sendButton")}</SubmitButton>
+            </ActionForm>
+          </CardContent>
+        </Card>
       </div>
     </main>
   );

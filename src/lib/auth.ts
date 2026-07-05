@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
@@ -16,6 +16,10 @@ function secret() {
 }
 
 // ---- signed tokens (payload.signature) ----
+
+export function signToken(payload: object) {
+  return sign(payload);
+}
 
 function sign(payload: object) {
   const data = Buffer.from(JSON.stringify(payload)).toString("base64url");
@@ -64,19 +68,42 @@ export async function requireAdmin() {
   return admin;
 }
 
-// ---- private tournament viewer access ----
+// ---- password reset tokens ----
 
-export function tournamentAccessCookie(slug: string) {
-  return `lc_t_${slug}`;
+// binding a fragment of the current hash makes the token single-use:
+// once the password changes, every outstanding token stops verifying
+function hashFingerprint(passwordHash: string | null) {
+  return createHmac("sha256", secret())
+    .update(passwordHash ?? "none")
+    .digest("base64url")
+    .slice(0, 12);
 }
 
-export function signTournamentAccess(slug: string) {
-  // ponytail: stays valid ~30 days even if the password changes; fine for spectators
-  return sign({ t: slug, exp: Date.now() + 30 * 86400_000 });
+export function signResetToken(user: { id: string; passwordHash: string | null }) {
+  return sign({ uid: user.id, purpose: "reset", fp: hashFingerprint(user.passwordHash), exp: Date.now() + 3600_000 });
 }
 
-export async function hasTournamentAccess(slug: string) {
-  const token = (await cookies()).get(tournamentAccessCookie(slug))?.value;
-  const payload = verifyToken<{ t: string }>(token);
-  return payload?.t === slug;
+export async function verifyResetToken(token: string | undefined) {
+  const payload = verifyToken<{ uid: string; purpose: string; fp: string }>(token);
+  if (!payload || payload.purpose !== "reset") return null;
+  const user = await prisma.user.findUnique({ where: { id: payload.uid } });
+  if (!user || hashFingerprint(user.passwordHash) !== payload.fp) return null;
+  return user;
+}
+
+// ---- request origin (email links, OAuth redirect URIs) ----
+
+export async function appUrl() {
+  const h = await headers();
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  return `${proto}://${h.get("host")}`;
+}
+
+// ---- ownership: with open registration, organizers only manage their own events ----
+
+export async function ownsTournament(tournamentId: string) {
+  const admin = await requireAdmin();
+  const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
+  if (!tournament || tournament.createdById !== admin.id) return null;
+  return { admin, tournament };
 }

@@ -33,7 +33,7 @@ export async function loadStage(stageId: string) {
 
 export async function generateForStage(stageId: string): Promise<GenResult> {
   const stage = await loadStage(stageId);
-  if (stage.matches.length > 0) return { error: "Stage already has matches — clear them first." };
+  if (stage.matches.length > 0) return { error: "Stage already has matches - clear them first." };
   const teamIds = stage.tournament.teams.map((t) => t.id);
   if (teamIds.length < 2) return { error: "Register at least 2 teams first." };
   const settings = (stage.settings ?? {}) as { groups?: number; lobbies?: number; bestOf?: number };
@@ -217,7 +217,7 @@ export async function generateKnockoutFromGroups(groupStageId: string, knockoutS
     where: { id: knockoutStageId },
     include: { matches: { select: { id: true } } },
   });
-  if (knockout.matches.length > 0) return { error: "Knockout stage already has matches — clear them first." };
+  if (knockout.matches.length > 0) return { error: "Knockout stage already has matches - clear them first." };
   if (groupStage.matches.some((m) => m.status !== "COMPLETED" && m.status !== "CANCELLED")) {
     return { error: "Finish all group matches first." };
   }

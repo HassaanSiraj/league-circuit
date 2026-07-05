@@ -1,13 +1,13 @@
-// LeagueCircuit realtime relay — deploy to Deno Deploy (app platform).
+// LeagueCircuit realtime relay - deploy to Deno Deploy (app platform).
 //
 // Model: spectators open a WebSocket and join a tournament room
 //   (ws://host/ws?tournament=<slug>). The Next.js server pushes updates
 //   (score change, match live, etc.) via POST /broadcast with a shared
 //   secret; we fan them out to everyone in that room. Sockets are
-//   read-only for clients — all writes go through the Next.js API.
+//   read-only for clients - all writes go through the Next.js API.
 //
 // Payloads are AES-256-GCM encrypted by the app ({iv, ct}) with a
-// per-tournament key this relay never sees — it just moves ciphertext.
+// per-tournament key this relay never sees - it just moves ciphertext.
 // Clients decrypt in the browser; tampered events fail GCM auth.
 //
 // Cross-instance fan-out: Deno Deploy runs multiple auto-scaled instances,
@@ -15,7 +15,7 @@
 // connected to others. Deno KV is shared across instances, so every
 // broadcast is also written to KV and every instance kv.watch()es it.
 // BroadcastChannel is kept as a second path for runtimes that support it.
-// ponytail: kv.watch coalesces rapid writes (latest value wins) — a client
+// ponytail: kv.watch coalesces rapid writes (latest value wins) - a client
 // may miss one refresh signal but catches up on the next event.
 
 type Room = Set<WebSocket>;
@@ -45,7 +45,7 @@ function deliver(slug: string, payload: unknown) {
   }
 }
 
-// ids we published ourselves (already delivered locally) — skip on echo
+// ids we published ourselves (already delivered locally) - skip on echo
 const published = new Set<string>();
 
 const channel = typeof BroadcastChannel !== "undefined"
@@ -84,7 +84,7 @@ async function broadcast(slug: string, payload: unknown) {
     EVENTS_KEY,
     { id, tournament: slug, event: payload } satisfies EventMsg,
   )
-    .catch(() => {}); // fan-out is best-effort; local delivery already happened
+    .catch(() => { }); // fan-out is best-effort; local delivery already happened
 }
 
 Deno.serve(

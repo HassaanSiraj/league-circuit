@@ -1,7 +1,7 @@
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 
 // AES-256-GCM per-tournament encryption for socket events.
-// - Key = sha256(secret : slug) — every tournament room has its own key.
+// - Key = sha256(secret : slug) - every tournament room has its own key.
 // - The Deno relay only ever sees {iv, ct}: it can't read or forge events.
 // - Browsers get the key from the (access-gated) page and decrypt via WebCrypto.
 //   GCM is authenticated, so a tampered payload simply fails to decrypt.

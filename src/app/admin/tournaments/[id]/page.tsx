@@ -2,19 +2,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Trash2, X } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 import { deleteTournament, registerTeam, setTournamentStatus, unregisterTeam } from "@/app/actions/tournaments";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { NativeSelect } from "@/components/native-select";
 import { StatusBadge } from "@/components/status-badge";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SeedInput } from "./seed-input";
 import { SettingsForm } from "./settings-form";
 import { StageCard, type StageData } from "./stage-card";
+import { getServerTranslation } from "@/lib/i18n";
 
 const NEXT_STATUS: Record<string, { to: "REGISTRATION" | "LIVE" | "COMPLETED"; label: string }[]> = {
   DRAFT: [{ to: "REGISTRATION", label: "Open registration" }],
@@ -23,7 +24,17 @@ const NEXT_STATUS: Record<string, { to: "REGISTRATION" | "LIVE" | "COMPLETED"; l
   COMPLETED: [{ to: "LIVE", label: "Back to live" }],
 };
 
+const formatMap: Record<string, string> = {
+  SINGLE_ELIMINATION: "landing.fmt1Name",
+  DOUBLE_ELIMINATION: "landing.fmt2Name",
+  ROUND_ROBIN: "landing.fmt3Name",
+  SWISS: "landing.fmt4Name",
+  GROUPS_KNOCKOUT: "landing.fmt5Name",
+  LEADERBOARD: "landing.fmt6Name",
+};
+
 export default async function TournamentAdminPage({ params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdmin();
   const { id } = await params;
   const tournament = await prisma.tournament.findUnique({
     where: { id },
@@ -42,7 +53,7 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
       },
     },
   });
-  if (!tournament) notFound();
+  if (!tournament || tournament.createdById !== admin.id) notFound();
 
   const registeredTeamIds = tournament.teams.map((t) => t.teamId);
   const availableTeams = await prisma.team.findMany({
@@ -52,6 +63,10 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
   const teamLookup = Object.fromEntries(
     tournament.teams.map((tt) => [tt.id, { name: tt.team.name, tag: tt.team.tag, logoUrl: tt.team.logoUrl }]),
   );
+
+  const { t } = await getServerTranslation();
+  const formatKey = formatMap[tournament.format];
+  const localizedFormat = formatKey ? t(formatKey) : tournament.format.replace(/_/g, " ").toLowerCase();
 
   return (
     <div className="space-y-6">
@@ -64,27 +79,38 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
             <h1 className="flex items-center gap-2 text-2xl font-semibold">
               {tournament.name}
               <StatusBadge status={tournament.status} />
-              {tournament.visibility === "PRIVATE" && <Badge variant="outline">private</Badge>}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {tournament.game.name} · {tournament.format.replace(/_/g, " ").toLowerCase()} · {tournament.teams.length}{" "}
-              teams
+              {tournament.game.name} · {localizedFormat} · {tournament.teams.length} {t("common.teams").toLowerCase()}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {(NEXT_STATUS[tournament.status] ?? []).map(({ to, label }) => (
-            <ConfirmButton key={to} size="sm" variant="outline" action={setTournamentStatus.bind(null, id, to)}>
-              {label}
-            </ConfirmButton>
-          ))}
-          <Button size="sm" variant="outline" render={<Link href={`/t/${tournament.slug}`} target="_blank" />}>
-            <ExternalLink className="size-3.5" /> Public page
+          {(NEXT_STATUS[tournament.status] ?? []).map(({ to, label }) => {
+            const statusLabels: Record<string, string> = {
+              "Open registration": t("tournaments.statusActions.openRegistration"),
+              "Go live": t("tournaments.statusActions.goLive"),
+              "Complete tournament": t("tournaments.statusActions.completeTournament"),
+              "Back to live": t("tournaments.statusActions.backToLive"),
+            };
+            return (
+              <ConfirmButton key={to} size="sm" variant="outline" action={setTournamentStatus.bind(null, id, to)}>
+                {statusLabels[label] || label}
+              </ConfirmButton>
+            );
+          })}
+          <Button
+            size="sm"
+            variant="outline"
+            nativeButton={false}
+            render={<Link href={`/t/${tournament.slug}`} target="_blank" />}
+          >
+            <ExternalLink className="size-3.5" /> {t("tournaments.publicPage")}
           </Button>
           <ConfirmButton
             size="sm"
             variant="destructive"
-            confirmText={`Delete ${tournament.name}? All matches and results are lost.`}
+            confirmText={t("tournaments.deleteConfirm", { name: tournament.name })}
             action={deleteTournament.bind(null, id)}
           >
             <Trash2 className="size-3.5" />
@@ -94,9 +120,11 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
 
       <Tabs defaultValue="stages">
         <TabsList>
-          <TabsTrigger value="stages">Stages &amp; matches</TabsTrigger>
-          <TabsTrigger value="teams">Teams ({tournament.teams.length})</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="stages">{t("tournaments.stagesMatches")}</TabsTrigger>
+          <TabsTrigger value="teams">
+            {t("tournaments.teamsCountLabel", { count: tournament.teams.length })}
+          </TabsTrigger>
+          <TabsTrigger value="settings">{t("tournaments.settings")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="stages" className="space-y-6 pt-4">
@@ -131,7 +159,7 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
                   <ConfirmButton
                     variant="ghost"
                     size="icon-sm"
-                    confirmText={`Remove ${tt.team.name} from the tournament?`}
+                    confirmText={t("tournaments.removeTeamConfirm", { name: tt.team.name })}
                     action={unregisterTeam.bind(null, tt.id)}
                   >
                     <X className="size-4" />
@@ -139,35 +167,42 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
                 </div>
               ))}
               {tournament.teams.length === 0 && (
-                <p className="text-sm text-muted-foreground">No teams registered yet.</p>
+                <p className="text-sm text-muted-foreground">{t("tournaments.noTeamsRegistered")}</p>
               )}
               {availableTeams.length > 0 && (
                 <ActionForm
                   action={registerTeam.bind(null, id)}
                   className="flex items-end gap-2 pt-2"
-                  successMessage="Team registered"
+                  successMessage={t("tournaments.teamRegisteredSuccess")}
                 >
                   <NativeSelect name="teamId" defaultValue="" className="flex-1">
                     <option value="" disabled>
-                      Register a team…
+                      {t("tournaments.registerSelectPlaceholder")}
                     </option>
-                    {availableTeams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    {availableTeams.map((tItem) => (
+                      <option key={tItem.id} value={tItem.id}>
+                        {tItem.name}
                       </option>
                     ))}
                   </NativeSelect>
                   <SubmitButton size="sm" variant="outline">
-                    Register
+                    {t("tournaments.registerButton")}
                   </SubmitButton>
                 </ActionForm>
               )}
               <p className="text-xs text-muted-foreground">
-                Seeds control bracket placement and group distribution. Manage rosters from the{" "}
-                <Link href="/admin/teams" className="underline">
-                  Teams
-                </Link>{" "}
-                page.
+                {t("tournaments.seedsNote")
+                  .split("{{link}}")
+                  .map((part, idx, arr) => (
+                    <span key={idx}>
+                      {part}
+                      {idx < arr.length - 1 && (
+                        <Link href="/admin/teams" className="underline">
+                          {t("common.teams").toLowerCase()}
+                        </Link>
+                      )}
+                    </span>
+                  ))}
               </p>
             </CardContent>
           </Card>

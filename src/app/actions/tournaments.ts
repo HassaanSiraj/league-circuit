@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { revalidateTournament as revalidate } from "@/lib/revalidate";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, requireAdmin } from "@/lib/auth";
-import { uniqueSlug } from "@/lib/slug";
+import { ownsTournament, requireAdmin } from "@/lib/auth";
+import { randomUUID } from "node:crypto";
 import { DEFAULT_BR_POINTS, DEFAULT_H2H_POINTS } from "@/lib/formats";
 import { num, opt, s, type ActionState } from "@/lib/form";
-import type { TournamentFormat, TournamentStatus, Visibility } from "@/generated/prisma/client";
+import type { TournamentFormat, TournamentStatus } from "@/generated/prisma/client";
 
-// default stage layout per format — admins can regenerate matches any time
+// default stage layout per format - admins can regenerate matches any time
 function defaultStages(format: TournamentFormat) {
   switch (format) {
     case "SINGLE_ELIMINATION":
@@ -37,14 +37,12 @@ export async function createTournament(_prev: ActionState, formData: FormData): 
   const gameId = s(formData, "gameId");
   if (!name || !gameId) return { error: "Name and game are required." };
   const format = s(formData, "format") as TournamentFormat;
-  const visibility = (s(formData, "visibility") || "PUBLIC") as Visibility;
-  const password = s(formData, "password");
-  if (visibility === "PRIVATE" && !password) return { error: "Private tournaments need a viewer password." };
 
   const game = await prisma.game.findUnique({ where: { id: gameId } });
   if (!game) return { error: "Unknown game." };
 
-  const slug = await uniqueSlug(name, async (sl) => !!(await prisma.tournament.findUnique({ where: { slug: sl } })));
+  // random UUID slug: the share link is the only way to find a tournament
+  const slug = randomUUID();
   const pointsConfig =
     game.kind === "BATTLE_ROYALE" ? ((game.defaultPointsConfig as object) ?? DEFAULT_BR_POINTS) : DEFAULT_H2H_POINTS;
 
@@ -54,8 +52,6 @@ export async function createTournament(_prev: ActionState, formData: FormData): 
       slug,
       gameId,
       format,
-      visibility,
-      passwordHash: visibility === "PRIVATE" ? hashPassword(password) : null,
       description: opt(formData, "description"),
       prizePool: opt(formData, "prizePool"),
       rules: opt(formData, "rules"),
@@ -73,14 +69,9 @@ export async function createTournament(_prev: ActionState, formData: FormData): 
 }
 
 export async function updateTournament(id: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
-  const t = await prisma.tournament.findUnique({ where: { id } });
-  if (!t) return { error: "Not found." };
-
-  const visibility = (s(formData, "visibility") || t.visibility) as Visibility;
-  const password = s(formData, "password");
-  if (visibility === "PRIVATE" && !password && !t.passwordHash)
-    return { error: "Private tournaments need a viewer password." };
+  const owned = await ownsTournament(id);
+  if (!owned) return { error: "Not your tournament." };
+  const t = owned.tournament;
 
   let pointsConfig = t.pointsConfig ?? undefined;
   const rawPoints = s(formData, "pointsConfig");
@@ -102,8 +93,6 @@ export async function updateTournament(id: string, _prev: ActionState, formData:
       bannerUrl: opt(formData, "bannerUrl") ?? t.bannerUrl,
       startAt: opt(formData, "startAt") ? new Date(s(formData, "startAt")) : t.startAt,
       maxTeams: num(formData, "maxTeams"),
-      visibility,
-      passwordHash: visibility === "PUBLIC" ? null : password ? hashPassword(password) : t.passwordHash,
       pointsConfig,
     },
   });
@@ -112,20 +101,20 @@ export async function updateTournament(id: string, _prev: ActionState, formData:
 }
 
 export async function setTournamentStatus(id: string, status: TournamentStatus) {
-  await requireAdmin();
+  if (!(await ownsTournament(id))) return;
   const t = await prisma.tournament.update({ where: { id }, data: { status } });
   revalidate(id, t.slug);
 }
 
 export async function deleteTournament(id: string) {
-  await requireAdmin();
+  if (!(await ownsTournament(id))) return;
   await prisma.tournament.delete({ where: { id } });
   revalidatePath("/admin/tournaments");
   redirect("/admin/tournaments");
 }
 
 export async function registerTeam(tournamentId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
+  if (!(await ownsTournament(tournamentId))) return { error: "Not your tournament." };
   const teamId = s(formData, "teamId");
   if (!teamId) return { error: "Pick a team." };
   const t = await prisma.tournament.findUnique({
@@ -146,13 +135,23 @@ export async function registerTeam(tournamentId: string, _prev: ActionState, for
 }
 
 export async function unregisterTeam(tournamentTeamId: string) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const existing = await prisma.tournamentTeam.findUnique({
+    where: { id: tournamentTeamId },
+    include: { tournament: true },
+  });
+  if (!existing || existing.tournament.createdById !== admin.id) return;
   const tt = await prisma.tournamentTeam.delete({ where: { id: tournamentTeamId }, include: { tournament: true } });
   revalidate(tt.tournamentId, tt.tournament.slug);
 }
 
 export async function setSeed(tournamentTeamId: string, seed: number) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const existing = await prisma.tournamentTeam.findUnique({
+    where: { id: tournamentTeamId },
+    include: { tournament: true },
+  });
+  if (!existing || existing.tournament.createdById !== admin.id) return;
   const tt = await prisma.tournamentTeam.update({
     where: { id: tournamentTeamId },
     data: { seed: seed || null },

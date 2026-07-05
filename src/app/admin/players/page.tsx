@@ -6,45 +6,53 @@ import { EntityAvatar } from "@/components/entity-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { PlayerForm } from "./player-form";
+import { getServerTranslation } from "@/lib/i18n";
+
+export async function generateMetadata() {
+  const { t } = await getServerTranslation();
+  return { title: t("common.players") };
+}
 
 export default async function PlayersPage() {
   const players = await prisma.player.findMany({
     orderBy: { createdAt: "desc" },
     include: { memberships: { include: { team: true } } },
   });
+  const { t } = await getServerTranslation();
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Players</h1>
+        <h1 className="text-2xl font-semibold">{t("common.players")}</h1>
         <PlayerForm />
       </div>
       <Card>
         <CardContent className="grid gap-2">
-          {players.length === 0 && <p className="text-sm text-muted-foreground">No players yet.</p>}
-          {players.map((p) => (
-            <div key={p.id} className="flex items-center justify-between rounded-md border px-4 py-2 text-sm">
+          {players.length === 0 && <p className="text-sm text-muted-foreground">{t("players.emptyPlayers")}</p>}
+          {players.map((playerItem) => (
+            <div key={playerItem.id} className="flex items-center justify-between rounded-md border px-4 py-2 text-sm">
               <div className="flex items-center gap-3">
-                <EntityAvatar src={p.avatarUrl} name={p.name} />
+                <EntityAvatar src={playerItem.avatarUrl} name={playerItem.name} />
                 <div>
                   <p className="font-medium">
-                    {p.name}
-                    {p.nickname && <span className="ml-2 text-xs text-primary">“{p.nickname}”</span>}
+                    {playerItem.name}
+                    {playerItem.nickname && <span className="ml-2 text-xs text-primary">“{playerItem.nickname}”</span>}
                   </p>
-                  <p className="text-xs text-muted-foreground">{p.country ?? "—"}</p>
+                  <p className="text-xs text-muted-foreground">{playerItem.country ?? "-"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {p.memberships.map((m) => (
+                {playerItem.memberships.map((m) => (
                   <Badge key={m.id} variant="secondary">
                     {m.team.name}
                   </Badge>
                 ))}
-                <PlayerForm player={p} />
+                <PlayerForm player={playerItem} />
                 <ConfirmButton
                   variant="ghost"
                   size="icon-sm"
-                  confirmText={`Delete ${p.name}?`}
-                  action={deletePlayer.bind(null, p.id)}
+                  confirmText={t("players.deleteConfirm", { name: playerItem.name })}
+                  action={deletePlayer.bind(null, playerItem.id)}
                 >
                   <Trash2 className="size-4 text-destructive" />
                 </ConfirmButton>

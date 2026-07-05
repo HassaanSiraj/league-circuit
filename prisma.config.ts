@@ -12,5 +12,7 @@ export default defineConfig({
     // CLI-only (migrate/studio): use the direct Supabase connection.
     // The app connects via the pooled DATABASE_URL in src/lib/prisma.ts.
     url: process.env["DIRECT_URL"] ?? process.env["DATABASE_URL"],
+    // scratch database for `migrate diff` / `migrate dev` (local only)
+    shadowDatabaseUrl: process.env["SHADOW_DATABASE_URL"],
   },
 });

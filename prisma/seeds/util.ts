@@ -32,6 +32,6 @@ export async function ensureAdmin() {
 // seeds are one-shot stories; re-running would duplicate them
 export async function alreadySeeded(slug: string) {
   const existing = await prisma.tournament.findUnique({ where: { slug } });
-  if (existing) console.log(`"${slug}" already exists — skipping (delete the tournament to re-seed).`);
+  if (existing) console.log(`"${slug}" already exists - skipping (delete the tournament to re-seed).`);
   return !!existing;
 }

@@ -48,7 +48,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* LeagueCircuit theme — championship gold on graphite (from the brand logo:
+/* LeagueCircuit theme - championship gold on graphite (from the brand logo:
    gold "C" + silver "L" on black), silver as the secondary accent */
 :root {
   --background: oklch(0.99 0.002 85);

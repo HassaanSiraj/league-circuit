@@ -15,7 +15,7 @@ export function ShareButton() {
         try {
           await navigator.clipboard.writeText(window.location.href);
           setCopied(true);
-          toast.success("Link copied — share it with your spectators");
+          toast.success("Link copied - share it with your spectators");
           setTimeout(() => setCopied(false), 2000);
         } catch {
           toast.error("Couldn't copy the link");

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -8,6 +9,128 @@ import { StatusBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { getServerTranslation } from "@/lib/i18n";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string; matchId: string }>;
+}): Promise<Metadata> {
+  const { slug, matchId } = await params;
+  const match = await prisma.match.findUnique({
+    where: { id: matchId },
+    select: {
+      name: true,
+      round: true,
+      position: true,
+      status: true,
+      stage: {
+        select: {
+          name: true,
+          tournament: {
+            select: {
+              slug: true,
+              name: true,
+              bannerUrl: true,
+              game: { select: { name: true } },
+            },
+          },
+        },
+      },
+      participants: {
+        select: {
+          team: {
+            select: {
+              team: {
+                select: {
+                  name: true,
+                  tag: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!match || match.stage.tournament.slug !== slug) return {};
+
+  const tournamentName = match.stage.tournament.name;
+  const gameName = match.stage.tournament.game.name;
+  const bannerUrl = match.stage.tournament.bannerUrl;
+  const participantNames = match.participants.map((p) => p.team.team.name);
+  const participantTags = match.participants.map((p) => p.team.team.tag).filter(Boolean) as string[];
+
+  // Define match name label
+  let matchLabel = match.name;
+  if (!matchLabel) {
+    matchLabel = match.round ? `Round ${match.round} Match ${(match.position ?? 0) + 1}` : "Match";
+  }
+
+  let title = `${matchLabel} | ${tournamentName}`;
+  if (match.participants.length === 2) {
+    const t1 = match.participants[0].team.team.tag || match.participants[0].team.team.name;
+    const t2 = match.participants[1].team.team.tag || match.participants[1].team.team.name;
+    title = `${t1} vs ${t2} - ${matchLabel} | ${tournamentName}`;
+  }
+
+  const description = `Follow the ${matchLabel} (${gameName}) in the ${tournamentName} tournament. Status: ${match.status}. See player statistics, live scores, and brackets.`;
+
+  return {
+    title,
+    description,
+    keywords: [
+      ...participantNames,
+      ...participantTags,
+      matchLabel,
+      tournamentName,
+      gameName,
+      "esports match",
+      "live score",
+      "player stats",
+      "scorecard",
+      "gaming",
+      "first person shooter",
+      "third person shooter",
+      "FPS",
+      "TPS",
+      "battle royale",
+      "MOBA",
+      "online match",
+      "free brackets",
+    ],
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      images: bannerUrl
+        ? [
+            {
+              url: bannerUrl,
+              alt: title,
+            },
+          ]
+        : [
+            {
+              url: "/og-image.png",
+              width: 1200,
+              height: 630,
+              alt: title,
+            },
+          ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: bannerUrl ? [bannerUrl] : ["/og-image.png"],
+    },
+    alternates: {
+      canonical: `/t/${slug}/matches/${matchId}`,
+    },
+  };
+}
 
 export default async function PublicMatchPage({ params }: { params: Promise<{ slug: string; matchId: string }> }) {
   const { slug, matchId } = await params;
@@ -24,8 +147,13 @@ export default async function PublicMatchPage({ params }: { params: Promise<{ sl
   });
   if (!match || match.stage.tournament.slug !== slug) notFound();
 
+  const { t, locale } = await getServerTranslation();
   const isBr = match.participants.length > 2;
-  const label = match.name ?? (match.round ? `Round ${match.round} · Match ${(match.position ?? 0) + 1}` : "Match");
+  const label =
+    match.name ??
+    (match.round
+      ? t("matches.roundMatch", { round: match.round, position: (match.position ?? 0) + 1 })
+      : t("matches.match"));
 
   return (
     <>
@@ -43,7 +171,7 @@ export default async function PublicMatchPage({ params }: { params: Promise<{ sl
             {match.bestOf > 1 && ` · Bo${match.bestOf}`}
             {match.venue && ` · ${match.venue}`}
             {match.scheduledAt &&
-              ` · ${match.scheduledAt.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`}
+              ` · ${match.scheduledAt.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })}`}
           </p>
         </div>
       </div>
@@ -86,16 +214,16 @@ export default async function PublicMatchPage({ params }: { params: Promise<{ sl
       {isBr && (
         <Card>
           <CardHeader>
-            <CardTitle>Lobby result</CardTitle>
+            <CardTitle>{t("matches.lobbyResult")}</CardTitle>
           </CardHeader>
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12">#</TableHead>
-                  <TableHead>Team</TableHead>
-                  <TableHead className="text-right">Kills</TableHead>
-                  <TableHead className="text-right">Points</TableHead>
+                  <TableHead>{t("matches.team")}</TableHead>
+                  <TableHead className="text-right">{t("matches.kills")}</TableHead>
+                  <TableHead className="text-right">{t("matches.points")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -119,7 +247,7 @@ export default async function PublicMatchPage({ params }: { params: Promise<{ sl
       )}
 
       <section className="animate-rise space-y-3">
-        <h2 className="text-lg font-semibold">Scorecard</h2>
+        <h2 className="text-lg font-semibold">{t("matches.scorecard")}</h2>
         <Scorecard rows={match.playerStats} />
       </section>
     </>

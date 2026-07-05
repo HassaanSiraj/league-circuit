@@ -7,43 +7,51 @@ import { EntityAvatar } from "@/components/entity-avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { TeamForm } from "./team-form";
+import { getServerTranslation } from "@/lib/i18n";
+
+export async function generateMetadata() {
+  const { t } = await getServerTranslation();
+  return { title: t("common.teams") };
+}
 
 export default async function TeamsPage() {
   const teams = await prisma.team.findMany({
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { members: true, registrations: true } } },
   });
+  const { t } = await getServerTranslation();
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Teams</h1>
+        <h1 className="text-2xl font-semibold">{t("common.teams")}</h1>
         <TeamForm />
       </div>
       <Card>
         <CardContent className="grid gap-2">
-          {teams.length === 0 && <p className="text-sm text-muted-foreground">No teams yet.</p>}
-          {teams.map((t) => (
-            <div key={t.id} className="flex items-center justify-between rounded-md border px-4 py-2 text-sm">
-              <Link href={`/admin/teams/${t.id}`} className="flex flex-1 items-center gap-3">
-                <EntityAvatar src={t.logoUrl} name={t.name} />
+          {teams.length === 0 && <p className="text-sm text-muted-foreground">{t("teams.emptyTeams")}</p>}
+          {teams.map((teamItem) => (
+            <div key={teamItem.id} className="flex items-center justify-between rounded-md border px-4 py-2 text-sm">
+              <Link href={`/admin/teams/${teamItem.id}`} className="flex flex-1 items-center gap-3">
+                <EntityAvatar src={teamItem.logoUrl} name={teamItem.name} />
                 <div>
                   <p className="font-medium">
-                    {t.name}
-                    {t.tag && <span className="ml-2 text-xs text-muted-foreground">[{t.tag}]</span>}
+                    {teamItem.name}
+                    {teamItem.tag && <span className="ml-2 text-xs text-muted-foreground">[{teamItem.tag}]</span>}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t._count.members} players · {t._count.registrations} tournaments
+                    {t("teams.info", { players: teamItem._count.members, tournaments: teamItem._count.registrations })}
                   </p>
                 </div>
               </Link>
               <div className="flex items-center gap-2">
-                {t.country && <Badge variant="outline">{t.country}</Badge>}
-                <TeamForm team={t} />
+                {teamItem.country && <Badge variant="outline">{teamItem.country}</Badge>}
+                <TeamForm team={teamItem} />
                 <ConfirmButton
                   variant="ghost"
                   size="icon-sm"
-                  confirmText={`Delete ${t.name}?`}
-                  action={deleteTeam.bind(null, t.id)}
+                  confirmText={t("teams.deleteConfirm", { name: teamItem.name })}
+                  action={deleteTeam.bind(null, teamItem.id)}
                 >
                   <Trash2 className="size-4 text-destructive" />
                 </ConfirmButton>

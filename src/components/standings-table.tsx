@@ -20,7 +20,7 @@ function Rank({ index }: { index: number }) {
   );
 }
 
-// number over a thin magnitude bar — digits stay crisp, the bar reads the gap
+// number over a thin magnitude bar - digits stay crisp, the bar reads the gap
 function StatBar({ value, max, accent }: { value: number; max: number; accent?: boolean }) {
   const width = max > 0 ? Math.max(6, (value / max) * 100) : 0;
   return (

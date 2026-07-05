@@ -13,8 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     // Project-specific:
-    "src/generated/**", // prisma client output — regenerated, not ours to lint
-    "sockets/**", // Deno code — covered by `deno check` / `deno fmt` in CI
+    "src/generated/**", // prisma client output - regenerated, not ours to lint
+    "sockets/**", // Deno code - covered by `deno check` / `deno fmt` in CI
   ]),
 ]);
 

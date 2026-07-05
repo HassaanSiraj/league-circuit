@@ -1,4 +1,4 @@
-// LeagueCircuit schema — built for esports tournaments.
+// LeagueCircuit schema - built for esports tournaments.
 //
 // Design notes:
 // - A Game defines how matches work (head-to-head vs battle-royale vs free-for-all).
@@ -32,7 +32,9 @@ model User {
   id           String       @id @default(uuid(7)) @db.Uuid
   email        String       @unique
   name         String
-  passwordHash String
+  passwordHash String? // null for Google-only accounts (set via password reset)
+  googleId     String?      @unique // Google OAuth subject, set on sign-in/link
+  avatarUrl    String?
   role         UserRole     @default(ADMIN)
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
@@ -66,7 +68,7 @@ model Game {
 
 // ---------- Players & Teams ----------
 
-// names are deliberately NOT unique — two players can share a name; emails
+// names are deliberately NOT unique - two players can share a name; emails
 // live only on User (admins), players don't log in
 model Player {
   id        String   @id @default(uuid(7)) @db.Uuid
@@ -151,28 +153,21 @@ enum TournamentStatus {
   CANCELLED
 }
 
-enum Visibility {
-  PUBLIC // anyone with the URL can watch
-  PRIVATE // viewers must enter the tournament password
-}
-
 model Tournament {
-  id           String           @id @default(uuid(7)) @db.Uuid
-  name         String
-  slug         String           @unique // public URL: /t/[slug]
-  description  String?
-  gameId       String           @db.Uuid
-  format       TournamentFormat
-  status       TournamentStatus @default(DRAFT)
-  visibility   Visibility       @default(PUBLIC)
-  passwordHash String? // required viewer password when PRIVATE
-  bannerUrl    String? // cloudinary
-  prizePool    String? // free text: "$1,000", "PKR 50k + gear"
-  rules        String?
-  startAt      DateTime?
-  endAt        DateTime?
-  maxTeams     Int?
-  teamSize     Int? // overrides Game.teamSize if set
+  id          String           @id @default(uuid(7)) @db.Uuid
+  name        String
+  slug        String           @unique // public URL: /t/[slug] - a random UUID, so links are share-only
+  description String?
+  gameId      String           @db.Uuid
+  format      TournamentFormat
+  status      TournamentStatus @default(DRAFT)
+  bannerUrl   String? // cloudinary
+  prizePool   String? // free text: "$1,000", "PKR 50k + gear"
+  rules       String?
+  startAt     DateTime?
+  endAt       DateTime?
+  maxTeams    Int?
+  teamSize    Int? // overrides Game.teamSize if set
 
   // scoring knobs, e.g. BR: { "placementPoints": [...], "killPoints": 1 }
   // or H2H league: { "win": 3, "draw": 1, "loss": 0 }

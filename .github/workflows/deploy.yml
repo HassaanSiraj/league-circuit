@@ -18,7 +18,7 @@ jobs:
     needs: ci
     runs-on: ubuntu-latest
     env:
-      # direct (non-pooled) Supabase connection — set it as a repository secret
+      # direct (non-pooled) Supabase connection - set it as a repository secret
       DIRECT_URL: ${{ secrets.DIRECT_URL }}
     steps:
       - uses: actions/checkout@v4
@@ -33,7 +33,7 @@ jobs:
       - name: prisma migrate deploy
         run: |
           if [ -z "$DIRECT_URL" ]; then
-            echo "::warning::DIRECT_URL secret not set — skipping migrations. Run 'npx prisma migrate deploy' manually."
+            echo "::warning::DIRECT_URL secret not set - skipping migrations. Run 'npx prisma migrate deploy' manually."
             exit 0
           fi
           npx prisma migrate deploy

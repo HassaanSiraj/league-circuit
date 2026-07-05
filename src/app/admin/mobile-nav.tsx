@@ -2,21 +2,26 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Gamepad2, LayoutDashboard, Menu, Trophy, User, Users } from "lucide-react";
+import { Gamepad2, LayoutDashboard, Menu, Trophy, User, UserCog, Users } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
-const nav = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/tournaments", label: "Tournaments", icon: Trophy },
-  { href: "/admin/teams", label: "Teams", icon: Users },
-  { href: "/admin/players", label: "Players", icon: User },
-  { href: "/admin/games", label: "Games", icon: Gamepad2 },
-];
+import { useTranslation } from "@/components/language-provider";
 
 export function AdminMobileNav() {
   const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
+
+  const nav = [
+    { href: "/admin", label: t("common.dashboard"), icon: LayoutDashboard },
+    { href: "/admin/tournaments", label: t("common.tournaments"), icon: Trophy },
+    { href: "/admin/teams", label: t("common.teams"), icon: Users },
+    { href: "/admin/players", label: t("common.players"), icon: User },
+    { href: "/admin/games", label: t("common.games"), icon: Gamepad2 },
+    { href: "/admin/profile", label: t("common.profile"), icon: UserCog },
+  ];
+
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger

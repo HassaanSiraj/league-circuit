@@ -1,22 +1,27 @@
 import Link from "next/link";
-import { Gamepad2, LayoutDashboard, LogOut, Trophy, User, Users } from "lucide-react";
+import { Gamepad2, LayoutDashboard, LogOut, Trophy, User, UserCog, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AdminMobileNav } from "./mobile-nav";
 import { logout } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
-
-const nav = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/tournaments", label: "Tournaments", icon: Trophy },
-  { href: "/admin/teams", label: "Teams", icon: Users },
-  { href: "/admin/players", label: "Players", icon: User },
-  { href: "/admin/games", label: "Games", icon: Gamepad2 },
-];
+import { getServerTranslation } from "@/lib/i18n";
+import { LanguageSelector } from "@/components/language-selector";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
+  const { t } = await getServerTranslation();
+
+  const nav = [
+    { href: "/admin", label: t("common.dashboard"), icon: LayoutDashboard },
+    { href: "/admin/tournaments", label: t("common.tournaments"), icon: Trophy },
+    { href: "/admin/teams", label: t("common.teams"), icon: Users },
+    { href: "/admin/players", label: t("common.players"), icon: User },
+    { href: "/admin/games", label: t("common.games"), icon: Gamepad2 },
+    { href: "/admin/profile", label: t("common.profile"), icon: UserCog },
+  ];
+
   return (
     <div className="flex flex-1 flex-col md:flex-row">
       {/* mobile top bar */}
@@ -28,9 +33,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </Link>
         </div>
         <div className="flex items-center gap-1">
+          <LanguageSelector />
           <ThemeToggle />
           <form action={logout}>
-            <Button variant="ghost" size="sm">
+            <Button type="submit" variant="ghost" size="sm">
               <LogOut className="size-4" />
             </Button>
           </form>
@@ -53,15 +59,32 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </Link>
           ))}
         </nav>
-        <div className="mt-auto grid gap-2">
-          <div className="flex items-center justify-between px-2">
-            <p className="truncate text-xs text-muted-foreground">{admin.email}</p>
-            <ThemeToggle />
+        <div className="mt-auto grid gap-4 border-t pt-4">
+          <Link
+            href="/admin/profile"
+            className="flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-sidebar-accent"
+          >
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <User className="size-4" />
+            </div>
+            <div className="flex flex-col min-w-0 leading-tight">
+              <span className="truncate text-xs font-semibold text-foreground">{admin.name}</span>
+              <span className="truncate text-[10px] text-muted-foreground">{admin.email}</span>
+            </div>
+          </Link>
+          <div className="grid grid-cols-2 gap-2">
+            <LanguageSelector
+              variant="outline"
+              size="sm"
+              showLabel
+              className="w-full justify-start text-xs font-normal"
+            />
+            <ThemeToggle variant="outline" size="sm" showLabel className="w-full justify-start text-xs font-normal" />
           </div>
           <form action={logout}>
-            <Button variant="ghost" size="sm" className="w-full justify-start gap-2">
+            <Button type="submit" variant="ghost" size="sm" className="w-full justify-start gap-2 text-xs">
               <LogOut className="size-4" />
-              Sign out
+              {t("common.signOut")}
             </Button>
           </form>
         </div>

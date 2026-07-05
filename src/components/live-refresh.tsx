@@ -9,8 +9,7 @@ function b64(s: string) {
 
 // Subscribes to the tournament's socket room. Events arrive AES-GCM encrypted
 // ({iv, ct}); we decrypt with the per-tournament key the server rendered into
-// this page (which is behind the access gate for private tournaments). A
-// message that fails to decrypt was tampered with or not ours — ignored.
+// this page. A message that fails to decrypt was tampered with or not ours - ignored.
 export function LiveRefresh({ slug, cipherKey }: { slug: string; cipherKey: string }) {
   const router = useRouter();
 
@@ -34,7 +33,7 @@ export function LiveRefresh({ slug, cipherKey }: { slug: string; cipherKey: stri
           JSON.parse(new TextDecoder().decode(plain)); // valid, authenticated event
           router.refresh();
         } catch {
-          // undecryptable/tampered payload — never touch the UI
+          // undecryptable/tampered payload - never touch the UI
         }
       };
       ws.onclose = () => {

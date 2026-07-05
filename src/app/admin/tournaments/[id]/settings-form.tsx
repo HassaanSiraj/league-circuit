@@ -1,10 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { updateTournament } from "@/app/actions/tournaments";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ImageUpload } from "@/components/image-upload";
-import { NativeSelect } from "@/components/native-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,7 +11,6 @@ interface TournamentSettings {
   id: string;
   name: string;
   description: string | null;
-  visibility: string;
   prizePool: string | null;
   rules: string | null;
   bannerUrl: string | null;
@@ -29,27 +26,11 @@ function toLocalInput(d: Date | null) {
 }
 
 export function SettingsForm({ tournament }: { tournament: TournamentSettings }) {
-  const [visibility, setVisibility] = useState(tournament.visibility);
   return (
     <ActionForm action={updateTournament.bind(null, tournament.id)} className="grid max-w-2xl gap-4">
       <div className="grid gap-2">
         <Label htmlFor="s-name">Name</Label>
         <Input id="s-name" name="name" defaultValue={tournament.name} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label>Visibility</Label>
-          <NativeSelect name="visibility" value={visibility} onChange={(e) => setVisibility(e.target.value)}>
-            <option value="PUBLIC">Public</option>
-            <option value="PRIVATE">Private (password)</option>
-          </NativeSelect>
-        </div>
-        {visibility === "PRIVATE" && (
-          <div className="grid gap-2">
-            <Label htmlFor="s-password">Viewer password</Label>
-            <Input id="s-password" name="password" type="text" placeholder="Leave blank to keep current" />
-          </div>
-        )}
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="grid gap-2">

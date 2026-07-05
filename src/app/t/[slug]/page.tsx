@@ -7,6 +7,7 @@ import { MatchRow } from "@/components/match-row";
 import { StageView, type StageViewData } from "@/components/stage-view";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getServerTranslation } from "@/lib/i18n";
 
 interface Analytics {
   pointsProgression: { data: Record<string, number | string>[]; series: string[] };
@@ -37,6 +38,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
   });
   if (!tournament) notFound();
 
+  const { t } = await getServerTranslation();
   const linkBase = `/t/${slug}/matches`;
   const teamLookup = Object.fromEntries(
     tournament.teams.map((tt) => [tt.id, { name: tt.team.name, tag: tt.team.tag, logoUrl: tt.team.logoUrl }]),
@@ -152,7 +154,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
                 <Trophy className="size-6" />
               </span>
               <div>
-                <p className="text-[11px] font-medium uppercase tracking-widest text-chart-4">Champion</p>
+                <p className="text-[11px] font-medium uppercase tracking-widest text-chart-4">{t("common.champion")}</p>
                 <p className="flex items-center gap-2 font-heading text-2xl font-semibold">
                   <EntityAvatar src={podium[0].team.logoUrl} name={podium[0].team.name} className="size-7" />
                   {podium[0].team.name}
@@ -163,7 +165,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
               {podium.slice(1).map((tt) => (
                 <div key={tt.id}>
                   <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                    {tt.finalRank === 2 ? "Runner-up" : "Third place"}
+                    {tt.finalRank === 2 ? t("common.runnerUp") : t("common.thirdPlace")}
                   </p>
                   <p className="flex items-center gap-2 font-heading font-medium">
                     <EntityAvatar src={tt.team.logoUrl} name={tt.team.name} className="size-5" />
@@ -179,7 +181,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
       {liveMatches.length > 0 && (
         <section className="space-y-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <span className="size-2 animate-pulse rounded-full bg-destructive" /> Live now
+            <span className="size-2 animate-pulse rounded-full bg-destructive" /> {t("common.liveNow")}
           </h2>
           <div className="stagger grid gap-2">
             {liveMatches.map((m) => (
@@ -192,7 +194,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
       {upNext.length > 0 && tournament.status !== "COMPLETED" && (
         <section className="space-y-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <CalendarClock className="size-4 text-primary" /> Up next
+            <CalendarClock className="size-4 text-primary" /> {t("common.upNext")}
           </h2>
           <div className="stagger grid gap-2">
             {upNext.map((m) => (
@@ -217,13 +219,13 @@ export default async function PublicTournamentPage({ params }: { params: Promise
 
       {(analytics || topPlayers.length > 0) && (
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Analytics</h2>
+          <h2 className="text-lg font-semibold">{t("common.analytics")}</h2>
           <div className="stagger grid gap-6 lg:grid-cols-2">
             {analytics && (
               <>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Points progression</CardTitle>
+                    <CardTitle>{t("analytics.pointsProgression")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <TrendChart data={analytics.pointsProgression.data} series={analytics.pointsProgression.series} />
@@ -231,7 +233,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
                 </Card>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Team kills per match</CardTitle>
+                    <CardTitle>{t("analytics.teamKillsPerMatch")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <TrendChart data={analytics.teamKills.data} series={analytics.teamKills.series} />
@@ -239,7 +241,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
                 </Card>
                 <Card>
                   <CardHeader>
-                    <CardTitle>Player kills per match (top 10)</CardTitle>
+                    <CardTitle>{t("analytics.playerKillsPerMatch")}</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <TrendChart data={analytics.playerKills.data} series={analytics.playerKills.series} />
@@ -250,10 +252,13 @@ export default async function PublicTournamentPage({ params }: { params: Promise
             {topPlayers.length > 0 && (
               <Card>
                 <CardHeader>
-                  <CardTitle>{useKills ? "Top players (total kills)" : "Top scorers"}</CardTitle>
+                  <CardTitle>{useKills ? t("analytics.topPlayersKills") : t("analytics.topScorers")}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <TopPlayersChart data={topPlayers} unit={useKills ? "kills" : "goals"} />
+                  <TopPlayersChart
+                    data={topPlayers}
+                    unit={useKills ? t("matches.kills").toLowerCase() : t("analytics.goals")}
+                  />
                 </CardContent>
               </Card>
             )}
@@ -262,7 +267,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
       )}
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Teams</h2>
+        <h2 className="text-lg font-semibold">{t("common.teams")}</h2>
         <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {tournament.teams.map((tt) => (
             <Card key={tt.id} className="card-lift">
@@ -292,7 +297,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
 
       {tournament.rules && (
         <details className="rounded-md border bg-card p-4 text-sm">
-          <summary className="cursor-pointer font-medium">Rules</summary>
+          <summary className="cursor-pointer font-medium">{t("common.rules")}</summary>
           <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{tournament.rules}</p>
         </details>
       )}

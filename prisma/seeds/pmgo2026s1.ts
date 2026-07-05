@@ -1,4 +1,4 @@
-// PMGO — seeds the real PUBG Mobile event from data/pmgo.json (researched from
+// PMGO - seeds the real PUBG Mobile event from data/pmgo.json (researched from
 // Liquipedia): every finals team, full rosters, every match's placements and
 // team kills, real points system, real final standings.
 // Per-player PER-MATCH kills are not published anywhere; we allocate each
@@ -103,8 +103,7 @@ async function main() {
       gameId: game.id,
       format: "POINTS_RACE",
       status: "LIVE",
-      visibility: "PUBLIC",
-      description: `${data.event.location} — real results. Sources: ${data.event.sources.join(", ")}`,
+      description: `${data.event.location} - real results. Sources: ${data.event.sources.join(", ")}`,
       prizePool: data.event.prizePool,
       startAt: new Date(data.event.startDate),
       endAt: new Date(data.event.endDate),
@@ -185,7 +184,7 @@ async function main() {
   }
 
   await prisma.tournament.update({ where: { id: tournament.id }, data: { status: "COMPLETED" } });
-  console.log(`${data.event.name} seeded — champion: ${champion.team}. View at /t/${SLUG}`);
+  console.log(`${data.event.name} seeded - champion: ${champion.team}. View at /t/${SLUG}`);
 }
 
 main()

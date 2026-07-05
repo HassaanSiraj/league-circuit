@@ -69,7 +69,7 @@ export function PlayerPicker({
           <div className="flex items-center gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
             <UserPlus className="size-3.5" />
             {matches.length === 0
-              ? `No matches — submitting creates “${query.trim()}”`
+              ? `No matches - submitting creates “${query.trim()}”`
               : "…or submit to create a new player"}
           </div>
         </div>

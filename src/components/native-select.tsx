@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-// styled native <select> — reliable inside plain form actions
+// styled native <select> - reliable inside plain form actions
 export function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
     <select

@@ -1,16 +1,20 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import {
+  appUrl,
   createSession,
   destroySession,
-  signTournamentAccess,
-  tournamentAccessCookie,
+  hashPassword,
+  requireAdmin,
+  signResetToken,
   verifyPassword,
+  verifyResetToken,
 } from "@/lib/auth";
-import { s, type ActionState } from "@/lib/form";
+import { resetPasswordEmail, sendEmail, SENDERS, welcomeEmail } from "@/lib/email";
+import { isUniqueError, s, type ActionState } from "@/lib/form";
 
 export async function login(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const email = s(formData, "email").toLowerCase();
@@ -18,9 +22,31 @@ export async function login(_prev: ActionState, formData: FormData): Promise<Act
   if (!email || !password) return { error: "Email and password are required." };
 
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || !verifyPassword(password, user.passwordHash)) {
-    return { error: "Invalid email or password." };
+  if (!user) return { error: "Invalid email or password." };
+  if (!user.passwordHash) {
+    return { error: "This account uses Google sign-in. Continue with Google, or reset your password to set one." };
   }
+  if (!verifyPassword(password, user.passwordHash)) return { error: "Invalid email or password." };
+  await createSession(user.id);
+  redirect("/admin");
+}
+
+export async function register(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const name = s(formData, "name");
+  const email = s(formData, "email").toLowerCase();
+  const password = s(formData, "password");
+  if (!name || !email || !password) return { error: "Name, email and password are required." };
+  if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "That doesn't look like an email address." };
+  if (password.length < 8) return { error: "Password must be at least 8 characters." };
+
+  let user;
+  try {
+    user = await prisma.user.create({ data: { name, email, passwordHash: hashPassword(password) } });
+  } catch (e) {
+    if (isUniqueError(e)) return { error: "An account with that email already exists - sign in instead." };
+    throw e;
+  }
+  void sendEmail(email, welcomeEmail(name, await appUrl()), { from: SENDERS.onboarding });
   await createSession(user.id);
   redirect("/admin");
 }
@@ -30,19 +56,59 @@ export async function logout() {
   redirect("/login");
 }
 
-// private tournament viewer unlock (no account needed)
-export async function unlockTournament(slug: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const tournament = await prisma.tournament.findUnique({ where: { slug } });
-  if (!tournament) return { error: "Tournament not found." };
-  if (!tournament.passwordHash || !verifyPassword(s(formData, "password"), tournament.passwordHash)) {
-    return { error: "Wrong password." };
+export async function requestPasswordReset(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const email = s(formData, "email").toLowerCase();
+  if (!email) return { error: "Enter your email address." };
+
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (user) {
+    const url = `${await appUrl()}/reset-password?token=${encodeURIComponent(signResetToken(user))}`;
+    void sendEmail(email, resetPasswordEmail(user.name, url), { from: SENDERS.noReply });
   }
-  (await cookies()).set(tournamentAccessCookie(slug), signTournamentAccess(slug), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 30 * 86400,
-    path: `/t/${slug}`,
-  });
+  // same answer whether or not the account exists - no user enumeration
+  return { ok: true };
+}
+
+export async function resetPassword(token: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  const password = s(formData, "password");
+  if (password.length < 8) return { error: "Password must be at least 8 characters." };
+  if (password !== s(formData, "confirm")) return { error: "Passwords don't match." };
+
+  const user = await verifyResetToken(token);
+  if (!user) return { error: "This reset link is invalid or has expired - request a new one." };
+
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: hashPassword(password) } });
+  await createSession(user.id);
+  redirect("/admin");
+}
+
+// ---- profile ----
+
+export async function updateProfile(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const name = s(formData, "name");
+  if (!name) return { error: "Name is required." };
+  await prisma.user.update({ where: { id: admin.id }, data: { name } });
+  revalidatePath("/admin", "layout");
+  return { ok: true };
+}
+
+export async function changePassword(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const admin = await requireAdmin();
+  const next = s(formData, "newPassword");
+  if (next.length < 8) return { error: "New password must be at least 8 characters." };
+  if (next !== s(formData, "confirm")) return { error: "Passwords don't match." };
+  if (admin.passwordHash && !verifyPassword(s(formData, "currentPassword"), admin.passwordHash)) {
+    return { error: "Current password is incorrect." };
+  }
+  await prisma.user.update({ where: { id: admin.id }, data: { passwordHash: hashPassword(next) } });
+  return { ok: true };
+}
+
+export async function unlinkGoogle(): Promise<ActionState> {
+  const admin = await requireAdmin();
+  if (!admin.passwordHash) return { error: "Set a password first, or you'd be locked out." };
+  await prisma.user.update({ where: { id: admin.id }, data: { googleId: null } });
+  revalidatePath("/admin/profile");
   return { ok: true };
 }

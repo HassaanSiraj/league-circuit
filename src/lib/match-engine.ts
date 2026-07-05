@@ -40,7 +40,7 @@ export async function completeMatch(matchId: string, winnerId: string | null, no
     }),
   ]);
 
-  // bracket advancement (H2H only — BR lobbies don't feed brackets)
+  // bracket advancement (H2H only - BR lobbies don't feed brackets)
   if (winnerId && match.winnerNextMatchId && match.winnerNextSlot) {
     await fillSlot(match.winnerNextMatchId, match.winnerNextSlot, winnerId);
   }

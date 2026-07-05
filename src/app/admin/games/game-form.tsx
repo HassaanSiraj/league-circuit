@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/native-select";
+import { useTranslation } from "@/components/language-provider";
 
 interface GameData {
   id: string;
@@ -22,6 +23,8 @@ interface GameData {
 
 export function GameForm({ game }: { game?: GameData }) {
   const [open, setOpen] = useState(false);
+  const { t } = useTranslation();
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
@@ -32,38 +35,38 @@ export function GameForm({ game }: { game?: GameData }) {
             </Button>
           ) : (
             <Button>
-              <Plus className="size-4" /> Add game
+              <Plus className="size-4" /> {t("games.addGame")}
             </Button>
           )
         }
       />
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{game ? "Edit game" : "Add game"}</DialogTitle>
+          <DialogTitle>{game ? t("games.editGame") : t("games.addGame")}</DialogTitle>
         </DialogHeader>
         <ActionForm action={saveGame} className="grid gap-4" onSuccess={() => setOpen(false)}>
           {game && <input type="hidden" name="id" value={game.id} />}
           <div className="grid gap-2">
-            <Label htmlFor="name">Name *</Label>
+            <Label htmlFor="name">{t("common.name")} *</Label>
             <Input id="name" name="name" defaultValue={game?.name} required />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
-              <Label>Match type</Label>
+              <Label>{t("games.kindLabel")}</Label>
               <NativeSelect name="kind" defaultValue={game?.kind ?? "HEAD_TO_HEAD"}>
-                <option value="HEAD_TO_HEAD">Head to head (CS, Dota…)</option>
-                <option value="BATTLE_ROYALE">Battle royale (PUBG…)</option>
-                <option value="FREE_FOR_ALL">Free for all</option>
+                <option value="HEAD_TO_HEAD">{t("games.h2hHint")}</option>
+                <option value="BATTLE_ROYALE">{t("games.brHint")}</option>
+                <option value="FREE_FOR_ALL">{t("games.kindFreeForAll")}</option>
               </NativeSelect>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="teamSize">Players per team</Label>
+              <Label htmlFor="teamSize">{t("games.teamSizeLabel")}</Label>
               <Input id="teamSize" name="teamSize" type="number" min={1} defaultValue={game?.teamSize ?? ""} />
             </div>
           </div>
-          <ImageUpload name="iconUrl" label="Icon" defaultValue={game?.iconUrl} />
+          <ImageUpload name="iconUrl" label={t("games.iconLabel")} defaultValue={game?.iconUrl} />
           <div className="grid gap-2">
-            <Label htmlFor="defaultPointsConfig">Points config (JSON, optional)</Label>
+            <Label htmlFor="defaultPointsConfig">{t("games.pointsConfigLabel")}</Label>
             <Input
               id="defaultPointsConfig"
               name="defaultPointsConfig"
@@ -71,7 +74,7 @@ export function GameForm({ game }: { game?: GameData }) {
               defaultValue={game?.defaultPointsConfig ? JSON.stringify(game.defaultPointsConfig) : ""}
             />
           </div>
-          <SubmitButton>{game ? "Save" : "Add game"}</SubmitButton>
+          <SubmitButton>{game ? t("common.save") : t("games.addGame")}</SubmitButton>
         </ActionForm>
       </DialogContent>
     </Dialog>

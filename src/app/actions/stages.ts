@@ -6,53 +6,59 @@ import { revalidateTournament } from "@/lib/revalidate";
 import { addLobbyToStage, generateForStage, generateKnockoutFromGroups, generateNextSwissRound } from "@/lib/generate";
 import type { ActionState } from "@/lib/form";
 
-async function stageSlug(stageId: string) {
-  const stage = await prisma.stage.findUniqueOrThrow({ where: { id: stageId }, include: { tournament: true } });
+// resolves the stage AND verifies the caller owns its tournament
+async function ownedStage(stageId: string) {
+  const admin = await requireAdmin();
+  const stage = await prisma.stage.findUnique({ where: { id: stageId }, include: { tournament: true } });
+  if (!stage || stage.tournament.createdById !== admin.id) return null;
   return { tournamentId: stage.tournamentId, slug: stage.tournament.slug };
 }
 
 export async function generateStageMatches(stageId: string): Promise<ActionState> {
-  await requireAdmin();
+  const owned = await ownedStage(stageId);
+  if (!owned) return { error: "Not your tournament." };
   const result = await generateForStage(stageId);
   if ("error" in result) return result;
-  const { tournamentId, slug } = await stageSlug(stageId);
-  revalidateTournament(tournamentId, slug);
+  revalidateTournament(owned.tournamentId, owned.slug);
   return { ok: true };
 }
 
 export async function addLobby(stageId: string): Promise<ActionState> {
-  await requireAdmin();
+  const owned = await ownedStage(stageId);
+  if (!owned) return { error: "Not your tournament." };
   const result = await addLobbyToStage(stageId);
   if ("error" in result) return result;
-  const { tournamentId, slug } = await stageSlug(stageId);
-  revalidateTournament(tournamentId, slug);
+  revalidateTournament(owned.tournamentId, owned.slug);
   return { ok: true };
 }
 
 export async function nextSwissRound(stageId: string): Promise<ActionState> {
-  await requireAdmin();
+  const owned = await ownedStage(stageId);
+  if (!owned) return { error: "Not your tournament." };
   const result = await generateNextSwissRound(stageId);
   if ("error" in result) return result;
-  const { tournamentId, slug } = await stageSlug(stageId);
-  revalidateTournament(tournamentId, slug);
+  revalidateTournament(owned.tournamentId, owned.slug);
   return { ok: true };
 }
 
 export async function buildKnockoutFromGroups(groupStageId: string, knockoutStageId: string): Promise<ActionState> {
-  await requireAdmin();
+  const groups = await ownedStage(groupStageId);
+  const knockout = await ownedStage(knockoutStageId);
+  if (!groups || !knockout || groups.tournamentId !== knockout.tournamentId) {
+    return { error: "Not your tournament." };
+  }
   const result = await generateKnockoutFromGroups(groupStageId, knockoutStageId);
   if ("error" in result) return result;
-  const { tournamentId, slug } = await stageSlug(knockoutStageId);
-  revalidateTournament(tournamentId, slug);
+  revalidateTournament(knockout.tournamentId, knockout.slug);
   return { ok: true };
 }
 
 export async function clearStageMatches(stageId: string): Promise<ActionState> {
-  await requireAdmin();
+  const owned = await ownedStage(stageId);
+  if (!owned) return { error: "Not your tournament." };
   await prisma.match.deleteMany({ where: { stageId } });
   await prisma.group.deleteMany({ where: { stageId } });
-  const { tournamentId, slug } = await stageSlug(stageId);
-  revalidateTournament(tournamentId, slug);
+  revalidateTournament(owned.tournamentId, owned.slug);
   return { ok: true };
 }
 

@@ -11,6 +11,17 @@ import { PlayerPicker } from "@/components/player-picker";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getServerTranslation } from "@/lib/i18n";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const team = await prisma.team.findUnique({
+    where: { id },
+    select: { name: true },
+  });
+  if (!team) return {};
+  return { title: team.name };
+}
 
 export default async function TeamDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -28,6 +39,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
     orderBy: { name: "asc" },
     select: { id: true, name: true, nickname: true, country: true, avatarUrl: true },
   });
+  const { t } = await getServerTranslation();
 
   return (
     <div className="space-y-6">
@@ -48,7 +60,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Roster</CardTitle>
+            <CardTitle>{t("teams.roster")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3">
             {team.members.map((m) => (
@@ -56,30 +68,40 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
                 <div className="flex items-center gap-2">
                   <EntityAvatar src={m.player.avatarUrl} name={m.player.name} className="size-6" />
                   <span className="font-medium">{m.player.nickname ?? m.player.name}</span>
-                  {m.role !== "PLAYER" && <Badge variant="outline">{m.role.toLowerCase()}</Badge>}
+                  {m.role !== "PLAYER" && (
+                    <Badge variant="outline">
+                      {m.role === "CAPTAIN"
+                        ? t("teams.roleCaptain")
+                        : m.role === "SUBSTITUTE"
+                          ? t("teams.roleSub")
+                          : m.role === "COACH"
+                            ? t("teams.roleCoach")
+                            : (m.role as string).toLowerCase()}
+                    </Badge>
+                  )}
                 </div>
                 <ConfirmButton variant="ghost" size="icon-xs" action={removeMember.bind(null, m.id, team.id)}>
                   <X className="size-3.5" />
                 </ConfirmButton>
               </div>
             ))}
-            {team.members.length === 0 && <p className="text-sm text-muted-foreground">No players yet.</p>}
+            {team.members.length === 0 && <p className="text-sm text-muted-foreground">{t("teams.emptyTeams")}</p>}
             <ActionForm
               action={addMember.bind(null, team.id)}
               className="flex items-end gap-2"
-              successMessage="Player added"
+              successMessage={t("teams.addMemberSuccess")}
             >
               <div className="grid flex-1 gap-1">
                 <PlayerPicker players={availablePlayers} />
               </div>
               <NativeSelect name="role" defaultValue="PLAYER" className="w-32">
-                <option value="PLAYER">Player</option>
-                <option value="CAPTAIN">Captain</option>
-                <option value="SUBSTITUTE">Sub</option>
-                <option value="COACH">Coach</option>
+                <option value="PLAYER">{t("teams.rolePlayer")}</option>
+                <option value="CAPTAIN">{t("teams.roleCaptain")}</option>
+                <option value="SUBSTITUTE">{t("teams.roleSub")}</option>
+                <option value="COACH">{t("teams.roleCoach")}</option>
               </NativeSelect>
               <SubmitButton size="sm" variant="outline">
-                Add
+                {t("teams.addMemberButton")}
               </SubmitButton>
             </ActionForm>
           </CardContent>
@@ -87,11 +109,11 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
 
         <Card>
           <CardHeader>
-            <CardTitle>Tournaments</CardTitle>
+            <CardTitle>{t("common.tournaments")}</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-2">
             {team.registrations.length === 0 && (
-              <p className="text-sm text-muted-foreground">Not registered anywhere yet.</p>
+              <p className="text-sm text-muted-foreground">{t("teams.notRegistered")}</p>
             )}
             {team.registrations.map((r) => (
               <Link
@@ -103,7 +125,7 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
                   <p className="font-medium">{r.tournament.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {r.tournament.game.name}
-                    {r.finalRank ? ` · finished #${r.finalRank}` : ""}
+                    {r.finalRank ? ` · ${t("teams.finishedRank", { rank: r.finalRank })}` : ""}
                   </p>
                 </div>
                 <StatusBadge status={r.tournament.status} />
