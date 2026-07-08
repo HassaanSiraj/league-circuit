@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, X } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 import { addMember, removeMember } from "@/app/actions/teams";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ConfirmButton } from "@/components/confirm-button";
@@ -24,6 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function TeamDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const admin = await requireAdmin();
   const { id } = await params;
   const team = await prisma.team.findUnique({
     where: { id },
@@ -32,10 +34,10 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
       registrations: { include: { tournament: { include: { game: true } } } },
     },
   });
-  if (!team) notFound();
+  if (!team || team.createdById !== admin.id) notFound();
 
   const availablePlayers = await prisma.player.findMany({
-    where: { id: { notIn: team.members.map((m) => m.playerId) } },
+    where: { createdById: admin.id, id: { notIn: team.members.map((m) => m.playerId) } },
     orderBy: { name: "asc" },
     select: { id: true, name: true, nickname: true, country: true, avatarUrl: true },
   });

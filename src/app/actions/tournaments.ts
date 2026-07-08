@@ -114,9 +114,12 @@ export async function deleteTournament(id: string) {
 }
 
 export async function registerTeam(tournamentId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  if (!(await ownsTournament(tournamentId))) return { error: "Not your tournament." };
+  const owned = await ownsTournament(tournamentId);
+  if (!owned) return { error: "Not your tournament." };
   const teamId = s(formData, "teamId");
   if (!teamId) return { error: "Pick a team." };
+  const team = await prisma.team.findUnique({ where: { id: teamId } });
+  if (!team || team.createdById !== owned.admin.id) return { error: "Not your team." };
   const t = await prisma.tournament.findUnique({
     where: { id: tournamentId },
     include: { _count: { select: { teams: true } } },

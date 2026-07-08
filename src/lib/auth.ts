@@ -107,3 +107,17 @@ export async function ownsTournament(tournamentId: string) {
   if (!tournament || tournament.createdById !== admin.id) return null;
   return { admin, tournament };
 }
+
+export async function ownsTeam(teamId: string) {
+  const admin = await requireAdmin();
+  const team = await prisma.team.findUnique({ where: { id: teamId } });
+  if (!team || team.createdById !== admin.id) return null;
+  return { admin, team };
+}
+
+export async function ownsPlayer(playerId: string) {
+  const admin = await requireAdmin();
+  const player = await prisma.player.findUnique({ where: { id: playerId } });
+  if (!player || player.createdById !== admin.id) return null;
+  return { admin, player };
+}

@@ -13,8 +13,8 @@ export default async function AdminDashboard() {
 
   const [tournaments, teams, players, games, recent] = await Promise.all([
     prisma.tournament.count({ where: { createdById: admin.id } }),
-    prisma.team.count(),
-    prisma.player.count(),
+    prisma.team.count({ where: { createdById: admin.id } }),
+    prisma.player.count({ where: { createdById: admin.id } }),
     prisma.game.count(),
     prisma.tournament.findMany({
       where: { createdById: admin.id },

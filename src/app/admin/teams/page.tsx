@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Trash2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 import { deleteTeam } from "@/app/actions/teams";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EntityAvatar } from "@/components/entity-avatar";
@@ -15,7 +16,9 @@ export async function generateMetadata() {
 }
 
 export default async function TeamsPage() {
+  const admin = await requireAdmin();
   const teams = await prisma.team.findMany({
+    where: { createdById: admin.id },
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { members: true, registrations: true } } },
   });
