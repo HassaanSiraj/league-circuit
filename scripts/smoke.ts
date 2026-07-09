@@ -9,16 +9,20 @@ import { completeMatch, reopenMatch } from "../src/lib/match-engine";
 import { brStandings, h2hStandings } from "../src/lib/standings";
 
 async function makeTeams(n: number, prefix: string) {
+  const admin = await prisma.user.findFirstOrThrow();
   const ids: string[] = [];
   for (let i = 1; i <= n; i++) {
     const team = await prisma.team.create({
       data: {
         name: `${prefix} Team ${i}`,
         tag: `${prefix.slice(0, 2).toUpperCase()}${i}`,
+        createdById: admin.id,
         members: {
           create: Array.from({ length: 2 }, (_, j) => ({
             role: j === 0 ? ("CAPTAIN" as const) : ("PLAYER" as const),
-            player: { create: { name: `${prefix} P${i}-${j + 1}`, nickname: `${prefix}${i}x${j + 1}` } },
+            player: {
+              create: { name: `${prefix} P${i}-${j + 1}`, nickname: `${prefix}${i}x${j + 1}`, createdById: admin.id },
+            },
           })),
         },
       },

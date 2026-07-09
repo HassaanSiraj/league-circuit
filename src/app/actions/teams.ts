@@ -2,12 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireAdmin } from "@/lib/auth";
+import { ownsPlayer, ownsTeam, requireAdmin } from "@/lib/auth";
 import { isUniqueError, opt, s, type ActionState } from "@/lib/form";
 import type { TeamRole } from "@/generated/prisma/client";
 
 export async function saveTeam(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
   const id = opt(formData, "id");
   const name = s(formData, "name");
   if (!name) return { error: "Name is required." };
@@ -18,26 +17,34 @@ export async function saveTeam(_prev: ActionState, formData: FormData): Promise<
     country: opt(formData, "country"),
     logoUrl: opt(formData, "logoUrl"),
   };
-  if (id) await prisma.team.update({ where: { id }, data });
-  else await prisma.team.create({ data });
+  if (id) {
+    if (!(await ownsTeam(id))) return { error: "Not your team." };
+    await prisma.team.update({ where: { id }, data });
+  } else {
+    const admin = await requireAdmin();
+    await prisma.team.create({ data: { ...data, createdById: admin.id } });
+  }
   revalidatePath("/admin/teams");
   return { ok: true };
 }
 
 export async function deleteTeam(id: string) {
-  await requireAdmin();
+  if (!(await ownsTeam(id))) return;
   await prisma.team.delete({ where: { id } });
   revalidatePath("/admin/teams");
 }
 
 export async function addMember(teamId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireAdmin();
+  const owned = await ownsTeam(teamId);
+  if (!owned) return { error: "Not your team." };
   let playerId = s(formData, "playerId");
   // free text instead of a picked suggestion -> create the player on the fly
   if (!playerId) {
     const name = s(formData, "newPlayerName");
     if (!name) return { error: "Pick a player or type a name." };
-    playerId = (await prisma.player.create({ data: { name } })).id;
+    playerId = (await prisma.player.create({ data: { name, createdById: owned.admin.id } })).id;
+  } else if (!(await ownsPlayer(playerId))) {
+    return { error: "Not your player." };
   }
   try {
     await prisma.teamMember.create({
@@ -52,7 +59,9 @@ export async function addMember(teamId: string, _prev: ActionState, formData: Fo
 }
 
 export async function removeMember(memberId: string, teamId: string) {
-  await requireAdmin();
+  const admin = await requireAdmin();
+  const member = await prisma.teamMember.findUnique({ where: { id: memberId }, include: { team: true } });
+  if (!member || member.team.createdById !== admin.id) return;
   await prisma.teamMember.delete({ where: { id: memberId } });
   revalidatePath(`/admin/teams/${teamId}`);
 }

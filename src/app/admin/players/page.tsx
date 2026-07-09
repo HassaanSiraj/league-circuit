@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { requireAdmin } from "@/lib/auth";
 import { deletePlayer } from "@/app/actions/players";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EntityAvatar } from "@/components/entity-avatar";
@@ -14,7 +15,9 @@ export async function generateMetadata() {
 }
 
 export default async function PlayersPage() {
+  const admin = await requireAdmin();
   const players = await prisma.player.findMany({
+    where: { createdById: admin.id },
     orderBy: { createdAt: "desc" },
     include: { memberships: { include: { team: true } } },
   });

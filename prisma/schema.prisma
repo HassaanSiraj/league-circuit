@@ -39,6 +39,8 @@ model User {
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
   tournaments  Tournament[]
+  teams        Team[]
+  players      Player[]
 }
 
 // ---------- Games ----------
@@ -80,6 +82,9 @@ model Player {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  createdById String @db.Uuid
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
   gameProfiles PlayerGameProfile[]
   memberships  TeamMember[]
   matchStats   PlayerMatchStat[]
@@ -116,6 +121,9 @@ model Team {
   country   String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  createdById String @db.Uuid
+  createdBy   User   @relation(fields: [createdById], references: [id])
 
   members       TeamMember[]
   registrations TournamentTeam[]

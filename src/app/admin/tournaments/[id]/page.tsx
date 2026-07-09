@@ -57,7 +57,7 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
 
   const registeredTeamIds = tournament.teams.map((t) => t.teamId);
   const availableTeams = await prisma.team.findMany({
-    where: { id: { notIn: registeredTeamIds } },
+    where: { createdById: admin.id, id: { notIn: registeredTeamIds } },
     orderBy: { name: "asc" },
   });
   const teamLookup = Object.fromEntries(

@@ -77,14 +77,14 @@ async function main() {
 
   for (const t of data.teams) {
     const team = await prisma.team.create({
-      data: { name: t.name, tag: t.tag, country: t.country ?? null },
+      data: { name: t.name, tag: t.tag, country: t.country ?? null, createdById: admin.id },
     });
     teamIdByName.set(t.name, team.id);
     const roster: { playerId: string; nickname: string; totalKills: number }[] = [];
     for (let i = 0; i < t.players.length; i++) {
       const p = t.players[i];
       const player = await prisma.player.create({
-        data: { name: p.name ?? p.nickname, nickname: p.nickname },
+        data: { name: p.name ?? p.nickname, nickname: p.nickname, createdById: admin.id },
       });
       await prisma.teamMember.create({
         data: { teamId: team.id, playerId: player.id, role: i === 0 ? "CAPTAIN" : "PLAYER" },
