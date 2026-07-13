@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { ownsTournament, requireAdmin } from "@/lib/auth";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_BR_POINTS, DEFAULT_H2H_POINTS } from "@/lib/formats";
-import { num, opt, s, type ActionState } from "@/lib/form";
+import { isUniqueError, num, opt, s, type ActionState } from "@/lib/form";
 import type { TournamentFormat, TournamentStatus } from "@/generated/prisma/client";
 
 // default stage layout per format - admins can regenerate matches any time
@@ -116,10 +116,6 @@ export async function deleteTournament(id: string) {
 export async function registerTeam(tournamentId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const owned = await ownsTournament(tournamentId);
   if (!owned) return { error: "Not your tournament." };
-  const teamId = s(formData, "teamId");
-  if (!teamId) return { error: "Pick a team." };
-  const team = await prisma.team.findUnique({ where: { id: teamId } });
-  if (!team || team.createdById !== owned.admin.id) return { error: "Not your team." };
   const t = await prisma.tournament.findUnique({
     where: { id: tournamentId },
     include: { _count: { select: { teams: true } } },
@@ -127,11 +123,24 @@ export async function registerTeam(tournamentId: string, _prev: ActionState, for
   if (!t) return { error: "Not found." };
   if (t.maxTeams && t._count.teams >= t.maxTeams) return { error: "Tournament is full." };
 
-  const count = await prisma.tournamentTeam.count({ where: { tournamentId } });
+  const teamId = s(formData, "teamId");
+  const newTeamName = s(formData, "newTeamName");
+  if (!teamId && !newTeamName) return { error: "Pick a team or type a name." };
+  if (teamId) {
+    const team = await prisma.team.findUnique({ where: { id: teamId } });
+    if (!team || team.createdById !== owned.admin.id) return { error: "Not your team." };
+  }
+
   try {
-    await prisma.tournamentTeam.create({ data: { tournamentId, teamId, seed: count + 1 } });
-  } catch {
-    return { error: "Team is already registered." };
+    await prisma.$transaction(async (tx) => {
+      const resolvedTeamId =
+        teamId || (await tx.team.create({ data: { name: newTeamName, createdById: owned.admin.id } })).id;
+      const count = await tx.tournamentTeam.count({ where: { tournamentId } });
+      await tx.tournamentTeam.create({ data: { tournamentId, teamId: resolvedTeamId, seed: count + 1 } });
+    });
+  } catch (e) {
+    if (isUniqueError(e)) return { error: "Team is already registered." };
+    throw e;
   }
   revalidate(tournamentId, t.slug);
   return { ok: true };

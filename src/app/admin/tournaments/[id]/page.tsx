@@ -3,15 +3,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Trash2, X } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
-import { deleteTournament, registerTeam, setTournamentStatus, unregisterTeam } from "@/app/actions/tournaments";
-import { ActionForm, SubmitButton } from "@/components/action-form";
+import { deleteTournament, setTournamentStatus, unregisterTeam } from "@/app/actions/tournaments";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EntityAvatar } from "@/components/entity-avatar";
-import { NativeSelect } from "@/components/native-select";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RegisterTeamForm } from "./register-team-form";
 import { SeedInput } from "./seed-input";
 import { SettingsForm } from "./settings-form";
 import { StageCard, type StageData } from "./stage-card";
@@ -55,6 +54,8 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
   });
   if (!tournament || tournament.createdById !== admin.id) notFound();
 
+  const ACTIVE_REGISTRATION_STATUSES = ["PENDING", "CONFIRMED", "CHECKED_IN"];
+  const activeTeamCount = tournament.teams.filter((t) => ACTIVE_REGISTRATION_STATUSES.includes(t.status)).length;
   const registeredTeamIds = tournament.teams.map((t) => t.teamId);
   const availableTeams = await prisma.team.findMany({
     where: { createdById: admin.id, id: { notIn: registeredTeamIds } },
@@ -136,12 +137,14 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
               allStages={tournament.stages}
               teamLookup={teamLookup}
               pointsConfig={tournament.pointsConfig}
+              registeredTeamCount={activeTeamCount}
+              maxTeams={tournament.maxTeams}
             />
           ))}
         </TabsContent>
 
         <TabsContent value="teams" className="space-y-4 pt-4">
-          <Card>
+          <Card className="overflow-visible">
             <CardContent className="grid gap-2">
               {tournament.teams.map((tt) => (
                 <div
@@ -169,27 +172,13 @@ export default async function TournamentAdminPage({ params }: { params: Promise<
               {tournament.teams.length === 0 && (
                 <p className="text-sm text-muted-foreground">{t("tournaments.noTeamsRegistered")}</p>
               )}
-              {availableTeams.length > 0 && (
-                <ActionForm
-                  action={registerTeam.bind(null, id)}
-                  className="flex items-end gap-2 pt-2"
-                  successMessage={t("tournaments.teamRegisteredSuccess")}
-                >
-                  <NativeSelect name="teamId" defaultValue="" className="flex-1">
-                    <option value="" disabled>
-                      {t("tournaments.registerSelectPlaceholder")}
-                    </option>
-                    {availableTeams.map((tItem) => (
-                      <option key={tItem.id} value={tItem.id}>
-                        {tItem.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                  <SubmitButton size="sm" variant="outline">
-                    {t("tournaments.registerButton")}
-                  </SubmitButton>
-                </ActionForm>
-              )}
+              <RegisterTeamForm
+                tournamentId={id}
+                teams={availableTeams}
+                placeholder={t("tournaments.registerSelectPlaceholder")}
+                successMessage={t("tournaments.teamRegisteredSuccess")}
+                submitLabel={t("tournaments.registerButton")}
+              />
               <p className="text-xs text-muted-foreground">
                 {t("tournaments.seedsNote")
                   .split("{{link}}")
