@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Trophy } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { getTournamentBySlug } from "@/lib/dal/tournaments";
 import { tournamentSocketKey } from "@/lib/socket-crypto";
 import { LiveRefresh } from "@/components/live-refresh";
 import { ShareButton } from "@/components/share-button";
@@ -14,28 +14,7 @@ import { getServerTranslation } from "@/lib/i18n";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const tournament = await prisma.tournament.findUnique({
-    where: { slug },
-    select: {
-      name: true,
-      description: true,
-      format: true,
-      prizePool: true,
-      bannerUrl: true,
-      game: { select: { name: true } },
-      teams: {
-        select: {
-          team: {
-            select: {
-              name: true,
-              tag: true,
-            },
-          },
-        },
-        take: 15,
-      },
-    },
-  });
+  const tournament = await getTournamentBySlug(slug);
   if (!tournament) return {};
 
   const gameName = tournament.game.name;
@@ -137,10 +116,7 @@ export default async function PublicTournamentLayout({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tournament = await prisma.tournament.findUnique({
-    where: { slug },
-    include: { game: true, _count: { select: { teams: true } } },
-  });
+  const tournament = await getTournamentBySlug(slug);
   if (!tournament || tournament.status === "DRAFT") notFound();
 
   const { t, locale } = await getServerTranslation();

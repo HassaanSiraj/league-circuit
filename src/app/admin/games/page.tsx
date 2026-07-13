@@ -1,5 +1,4 @@
 import { Trash2 } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { deleteGame } from "@/app/actions/games";
 import { ConfirmButton } from "@/components/confirm-button";
 import { EntityAvatar } from "@/components/entity-avatar";
@@ -7,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { GameForm } from "./game-form";
 import { getServerTranslation } from "@/lib/i18n";
+import { listGames } from "@/lib/dal/games";
+import { requireAdmin } from "@/lib/auth";
 
 export async function generateMetadata() {
   const { t } = await getServerTranslation();
@@ -20,10 +21,9 @@ const kindMap: Record<string, string> = {
 };
 
 export default async function GamesPage() {
-  const games = await prisma.game.findMany({
-    orderBy: { name: "asc" },
-    include: { _count: { select: { tournaments: true } } },
-  });
+  // Games are global — require admin session but not tenant-scoped
+  await requireAdmin();
+  const games = await listGames();
   const { t } = await getServerTranslation();
 
   return (

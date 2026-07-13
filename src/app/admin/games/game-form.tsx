@@ -5,6 +5,7 @@ import { Pencil, Plus } from "lucide-react";
 import { saveGame } from "@/app/actions/games";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ImageUpload } from "@/components/image-upload";
+import { PointsConfigEditor } from "@/components/points-config-editor";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,7 @@ interface GameData {
 
 export function GameForm({ game }: { game?: GameData }) {
   const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<string>(game?.kind ?? "HEAD_TO_HEAD");
   const { t } = useTranslation();
 
   return (
@@ -40,7 +42,7 @@ export function GameForm({ game }: { game?: GameData }) {
           )
         }
       />
-      <DialogContent>
+      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{game ? t("games.editGame") : t("games.addGame")}</DialogTitle>
         </DialogHeader>
@@ -53,7 +55,7 @@ export function GameForm({ game }: { game?: GameData }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-2">
               <Label>{t("games.kindLabel")}</Label>
-              <NativeSelect name="kind" defaultValue={game?.kind ?? "HEAD_TO_HEAD"}>
+              <NativeSelect name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
                 <option value="HEAD_TO_HEAD">{t("games.h2hHint")}</option>
                 <option value="BATTLE_ROYALE">{t("games.brHint")}</option>
                 <option value="FREE_FOR_ALL">{t("games.kindFreeForAll")}</option>
@@ -65,13 +67,12 @@ export function GameForm({ game }: { game?: GameData }) {
             </div>
           </div>
           <ImageUpload name="iconUrl" label={t("games.iconLabel")} defaultValue={game?.iconUrl} />
-          <div className="grid gap-2">
-            <Label htmlFor="defaultPointsConfig">{t("games.pointsConfigLabel")}</Label>
-            <Input
-              id="defaultPointsConfig"
+          <div className="rounded-lg border bg-muted/10 p-4">
+            <PointsConfigEditor
               name="defaultPointsConfig"
-              placeholder='{"placementPoints":[10,6,5,4,3,2,1],"killPoints":1}'
-              defaultValue={game?.defaultPointsConfig ? JSON.stringify(game.defaultPointsConfig) : ""}
+              gameKind={kind as "BATTLE_ROYALE" | "HEAD_TO_HEAD" | "FREE_FOR_ALL"}
+              defaultValue={game?.defaultPointsConfig}
+              label={t("games.pointsConfigLabel")}
             />
           </div>
           <SubmitButton>{game ? t("common.save") : t("games.addGame")}</SubmitButton>

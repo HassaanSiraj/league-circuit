@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Trash2, X } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { deleteTournament, registerTeam, setTournamentStatus, unregisterTeam } from "@/app/actions/tournaments";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -16,6 +15,7 @@ import { SeedInput } from "./seed-input";
 import { SettingsForm } from "./settings-form";
 import { StageCard, type StageData } from "./stage-card";
 import { getServerTranslation } from "@/lib/i18n";
+import { getTournamentFull, getAvailableTeams } from "@/lib/dal/tournaments";
 
 const NEXT_STATUS: Record<string, { to: "REGISTRATION" | "LIVE" | "COMPLETED"; label: string }[]> = {
   DRAFT: [{ to: "REGISTRATION", label: "Open registration" }],
@@ -36,30 +36,10 @@ const formatMap: Record<string, string> = {
 export default async function TournamentAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
   const { id } = await params;
-  const tournament = await prisma.tournament.findUnique({
-    where: { id },
-    include: {
-      game: true,
-      teams: { include: { team: true }, orderBy: [{ seed: { sort: "asc", nulls: "last" } }, { id: "asc" }] },
-      stages: {
-        orderBy: { order: "asc" },
-        include: {
-          groups: { include: { teams: true } },
-          matches: {
-            orderBy: [{ round: "asc" }, { position: "asc" }],
-            include: { participants: { include: { team: { include: { team: true } } } } },
-          },
-        },
-      },
-    },
-  });
-  if (!tournament || tournament.createdById !== admin.id) notFound();
+  const tournament = await getTournamentFull(id, admin.id);
+  if (!tournament) notFound();
 
-  const registeredTeamIds = tournament.teams.map((t) => t.teamId);
-  const availableTeams = await prisma.team.findMany({
-    where: { createdById: admin.id, id: { notIn: registeredTeamIds } },
-    orderBy: { name: "asc" },
-  });
+  const availableTeams = (await getAvailableTeams(id, admin.id)) ?? [];
   const teamLookup = Object.fromEntries(
     tournament.teams.map((tt) => [tt.id, { name: tt.team.name, tag: tt.team.tag, logoUrl: tt.team.logoUrl }]),
   );

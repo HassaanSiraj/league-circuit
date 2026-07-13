@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, RotateCcw } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { completeMatchAction, reopenMatchAction, saveMatchReport, updateMatchDetails } from "@/app/actions/matches";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -14,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getServerTranslation } from "@/lib/i18n";
+import { getMatchFull } from "@/lib/dal/matches";
 
 function toLocalInput(d: Date | null) {
   if (!d) return "";
@@ -24,18 +24,8 @@ function toLocalInput(d: Date | null) {
 export default async function MatchAdminPage({ params }: { params: Promise<{ id: string; matchId: string }> }) {
   const admin = await requireAdmin();
   const { id, matchId } = await params;
-  const match = await prisma.match.findUnique({
-    where: { id: matchId },
-    include: {
-      stage: { include: { tournament: { include: { game: true } } } },
-      participants: {
-        orderBy: { slot: "asc" },
-        include: { team: { include: { team: { include: { members: { include: { player: true } } } } } } },
-      },
-      playerStats: { where: { gameNumber: 0 }, include: { player: true } },
-    },
-  });
-  if (!match || match.stage.tournamentId !== id || match.stage.tournament.createdById !== admin.id) notFound();
+  const match = await getMatchFull(matchId, admin.id);
+  if (!match || match.stage.tournamentId !== id) notFound();
 
   const { tournament } = match.stage;
   const isBr = match.stage.type === "LEADERBOARD" || tournament.game.kind !== "HEAD_TO_HEAD";

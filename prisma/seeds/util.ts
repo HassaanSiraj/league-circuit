@@ -1,8 +1,29 @@
-import "dotenv/config";
-import { prisma } from "../../src/lib/prisma";
+// Seeds use DIRECT_URL (bypasses pgbouncer) — must be set before importing this file.
+// pmgo2026s1.ts sets process.env.DATABASE_URL = DIRECT_URL at the top.
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../../src/generated/prisma/client";
 import { hashPassword } from "../../src/lib/password";
 
-export { prisma };
+// Build the client lazily so it reads DATABASE_URL after dotenv + env override
+// have both executed. Called once and cached.
+let _prisma: PrismaClient | undefined;
+export function getPrisma() {
+  if (!_prisma) {
+    _prisma = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: process.env.DATABASE_URL,
+      }),
+    });
+  }
+  return _prisma;
+}
+
+// Convenience proxy: usage identical to `prisma.xxx` but initialised lazily
+export const prisma = new Proxy({} as PrismaClient, {
+  get(_target, prop) {
+    return (getPrisma() as never)[prop];
+  },
+});
 
 // deterministic PRNG so re-running a seed produces the same story
 export function rng(seed: number) {
@@ -21,7 +42,7 @@ export function pickInt(rand: () => number, min: number, max: number) {
 }
 
 export async function ensureAdmin() {
-  const email = process.env.ADMIN_EMAIL ?? "[EMAIL_ADDRESS]";
+  const email = process.env.ADMIN_EMAIL ?? "admin@leaguecircuit.com";
   return prisma.user.upsert({
     where: { email },
     update: {},
@@ -34,4 +55,8 @@ export async function alreadySeeded(slug: string) {
   const existing = await prisma.tournament.findUnique({ where: { slug } });
   if (existing) console.log(`"${slug}" already exists - skipping (delete the tournament to re-seed).`);
   return !!existing;
+}
+
+export async function disconnectPrisma() {
+  await _prisma?.$disconnect();
 }

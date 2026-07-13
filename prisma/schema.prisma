@@ -41,6 +41,10 @@ model User {
   tournaments  Tournament[]
   teams        Team[]
   players      Player[]
+
+  tenantTournaments Tournament[] @relation("TenantTournaments")
+  tenantTeams       Team[]       @relation("TenantTeams")
+  tenantPlayers     Player[]     @relation("TenantPlayers")
 }
 
 // ---------- Games ----------
@@ -85,9 +89,14 @@ model Player {
   createdById String @db.Uuid
   createdBy   User   @relation(fields: [createdById], references: [id])
 
+  tenantId String @db.Uuid
+  tenant   User   @relation("TenantPlayers", fields: [tenantId], references: [id])
+
   gameProfiles PlayerGameProfile[]
   memberships  TeamMember[]
   matchStats   PlayerMatchStat[]
+
+  @@index([tenantId])
 }
 
 // per-game identity: IGN, rank, game-specific extras
@@ -125,8 +134,13 @@ model Team {
   createdById String @db.Uuid
   createdBy   User   @relation(fields: [createdById], references: [id])
 
+  tenantId String @db.Uuid
+  tenant   User   @relation("TenantTeams", fields: [tenantId], references: [id])
+
   members       TeamMember[]
   registrations TournamentTeam[]
+
+  @@index([tenantId])
 }
 
 model TeamMember {
@@ -186,9 +200,14 @@ model Tournament {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  tenantId String @db.Uuid
+  tenant   User   @relation("TenantTournaments", fields: [tenantId], references: [id])
+
   game   Game             @relation(fields: [gameId], references: [id])
   stages Stage[]
   teams  TournamentTeam[]
+
+  @@index([tenantId])
 }
 
 enum RegistrationStatus {
