@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, X } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { addMember, removeMember } from "@/app/actions/teams";
 import { ActionForm, SubmitButton } from "@/components/action-form";
@@ -13,34 +12,22 @@ import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getServerTranslation } from "@/lib/i18n";
+import { getTeamFull, getAvailablePlayersForTeam, getTeamName } from "@/lib/dal/teams";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const team = await prisma.team.findUnique({
-    where: { id },
-    select: { name: true },
-  });
-  if (!team) return {};
-  return { title: team.name };
+  const name = await getTeamName(id);
+  if (!name) return {};
+  return { title: name };
 }
 
 export default async function TeamDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdmin();
   const { id } = await params;
-  const team = await prisma.team.findUnique({
-    where: { id },
-    include: {
-      members: { include: { player: true }, orderBy: { joinedAt: "asc" } },
-      registrations: { include: { tournament: { include: { game: true } } } },
-    },
-  });
-  if (!team || team.createdById !== admin.id) notFound();
+  const team = await getTeamFull(id, admin.id);
+  if (!team) notFound();
 
-  const availablePlayers = await prisma.player.findMany({
-    where: { createdById: admin.id, id: { notIn: team.members.map((m) => m.playerId) } },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, nickname: true, country: true, avatarUrl: true },
-  });
+  const availablePlayers = (await getAvailablePlayersForTeam(id, admin.id)) ?? [];
   const { t } = await getServerTranslation();
 
   return (

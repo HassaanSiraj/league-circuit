@@ -100,24 +100,25 @@ export async function appUrl() {
 }
 
 // ---- ownership: with open registration, organizers only manage their own events ----
+// Uses tenantId (= admin.id) for all tenant-owned entities.
 
 export async function ownsTournament(tournamentId: string) {
   const admin = await requireAdmin();
   const tournament = await prisma.tournament.findUnique({ where: { id: tournamentId } });
-  if (!tournament || tournament.createdById !== admin.id) return null;
+  if (!tournament || tournament.tenantId !== admin.id) return null;
   return { admin, tournament };
 }
 
 export async function ownsTeam(teamId: string) {
   const admin = await requireAdmin();
   const team = await prisma.team.findUnique({ where: { id: teamId } });
-  if (!team || team.createdById !== admin.id) return null;
+  if (!team || team.tenantId !== admin.id) return null;
   return { admin, team };
 }
 
 export async function ownsPlayer(playerId: string) {
   const admin = await requireAdmin();
   const player = await prisma.player.findUnique({ where: { id: playerId } });
-  if (!player || player.createdById !== admin.id) return null;
+  if (!player || player.tenantId !== admin.id) return null;
   return { admin, player };
 }

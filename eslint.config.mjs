@@ -16,6 +16,12 @@ const eslintConfig = defineConfig([
     "src/generated/**", // prisma client output - regenerated, not ours to lint
     "sockets/**", // Deno code - covered by `deno check` / `deno fmt` in CI
   ]),
+  // Allow the conventional `_` and `_name` discard pattern for unused variables
+  {
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["warn", { varsIgnorePattern: "^_", argsIgnorePattern: "^_" }],
+    },
+  },
 ]);
 
 export default eslintConfig;

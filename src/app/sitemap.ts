@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { prisma } from "@/lib/prisma";
+import { getTournamentsForSitemap } from "@/lib/dal/tournaments";
 
 export const revalidate = 3600; // revalidate at most hourly
 
@@ -16,27 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   try {
     // Fetch all public tournaments (excluding DRAFT status) and their matches
-    const tournaments = await prisma.tournament.findMany({
-      where: {
-        status: { not: "DRAFT" },
-      },
-      select: {
-        slug: true,
-        updatedAt: true,
-        stages: {
-          select: {
-            matches: {
-              select: {
-                id: true,
-                scheduledAt: true,
-                startedAt: true,
-                completedAt: true,
-              },
-            },
-          },
-        },
-      },
-    });
+    const tournaments = await getTournamentsForSitemap();
 
     const dynamicRoutes: MetadataRoute.Sitemap = [];
 

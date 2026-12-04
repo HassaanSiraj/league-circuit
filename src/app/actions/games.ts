@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { slugify } from "@/lib/slug";
 import { isUniqueError, num, opt, s, type ActionState } from "@/lib/form";
 import type { GameKind } from "@/generated/prisma/client";
+import { createGame as dalCreate, updateGame as dalUpdate, deleteGame as dalDelete } from "@/lib/dal/games";
 
 export async function saveGame(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireAdmin();
@@ -32,8 +32,8 @@ export async function saveGame(_prev: ActionState, formData: FormData): Promise<
     defaultPointsConfig,
   };
   try {
-    if (id) await prisma.game.update({ where: { id }, data });
-    else await prisma.game.create({ data: { ...data, slug: slugify(name) } });
+    if (id) await dalUpdate(id, data);
+    else await dalCreate({ ...data, slug: slugify(name) });
   } catch (e) {
     if (isUniqueError(e)) return { error: "A game with that name already exists." };
     throw e;
@@ -44,6 +44,6 @@ export async function saveGame(_prev: ActionState, formData: FormData): Promise<
 
 export async function deleteGame(id: string) {
   await requireAdmin();
-  await prisma.game.delete({ where: { id } });
+  await dalDelete(id);
   revalidatePath("/admin/games");
 }

@@ -1,6 +1,11 @@
 import { notFound } from "next/navigation";
 import { CalendarClock, Trophy } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import {
+  getTournamentBySlugFull,
+  getTournamentPlayerMatchStats,
+  getTournamentStatTotals,
+  getPlayersByIds,
+} from "@/lib/dal/tournaments";
 import { TopPlayersChart, TrendChart } from "@/components/charts";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { MatchRow } from "@/components/match-row";
@@ -17,25 +22,7 @@ interface Analytics {
 
 export default async function PublicTournamentPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const tournament = await prisma.tournament.findUnique({
-    where: { slug },
-    include: {
-      teams: {
-        orderBy: [{ seed: { sort: "asc", nulls: "last" } }, { id: "asc" }],
-        include: { team: { include: { members: { include: { player: true } } } } },
-      },
-      stages: {
-        orderBy: { order: "asc" },
-        include: {
-          groups: { include: { teams: true } },
-          matches: {
-            orderBy: [{ round: "asc" }, { position: "asc" }],
-            include: { participants: { include: { team: { include: { team: true } } } } },
-          },
-        },
-      },
-    },
-  });
+  const tournament = await getTournamentBySlugFull(slug);
   if (!tournament) notFound();
 
   const { t } = await getServerTranslation();
@@ -88,10 +75,7 @@ export default async function PublicTournamentPage({ params }: { params: Promise
     });
 
     // player kills per lobby, top 10 by total
-    const stats = await prisma.playerMatchStat.findMany({
-      where: { matchId: { in: lobbies.map((m) => m.id) } },
-      include: { player: true },
-    });
+    const stats = await getTournamentPlayerMatchStats(lobbies.map((m) => m.id));
     const byPlayer = new Map<string, { name: string; total: number; perMatch: Map<string, number> }>();
     for (const s of stats) {
       const name = s.player.nickname ?? s.player.name;
@@ -115,17 +99,13 @@ export default async function PublicTournamentPage({ params }: { params: Promise
   }
 
   // top players overall (kills for most esports, score/goals as fallback)
-  const statTotals = await prisma.playerMatchStat.groupBy({
-    by: ["playerId"],
-    where: { match: { stage: { tournamentId: tournament.id } } },
-    _sum: { kills: true, score: true },
-  });
+  const statTotals = await getTournamentStatTotals(tournament.id);
   const useKills = statTotals.some((k) => (k._sum.kills ?? 0) > 0);
   const rankedTotals = statTotals
     .map((k) => ({ playerId: k.playerId, value: (useKills ? k._sum.kills : k._sum.score) ?? 0 }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 10);
-  const topPlayerRecords = await prisma.player.findMany({ where: { id: { in: rankedTotals.map((k) => k.playerId) } } });
+  const topPlayerRecords = await getPlayersByIds(rankedTotals.map((k) => k.playerId));
   const topPlayers = rankedTotals
     .filter((k) => k.value > 0)
     .map((k) => ({

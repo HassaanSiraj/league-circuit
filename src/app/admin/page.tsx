@@ -1,27 +1,25 @@
 import Link from "next/link";
 import { Gamepad2, Plus, Trophy, User, Users } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getServerTranslation } from "@/lib/i18n";
+import { countTournaments, getRecentTournaments } from "@/lib/dal/tournaments";
+import { countTeams } from "@/lib/dal/teams";
+import { countPlayers } from "@/lib/dal/players";
+import { countGames } from "@/lib/dal/games";
 
 export default async function AdminDashboard() {
   const admin = await requireAdmin();
   const { t } = await getServerTranslation();
 
   const [tournaments, teams, players, games, recent] = await Promise.all([
-    prisma.tournament.count({ where: { createdById: admin.id } }),
-    prisma.team.count({ where: { createdById: admin.id } }),
-    prisma.player.count({ where: { createdById: admin.id } }),
-    prisma.game.count(),
-    prisma.tournament.findMany({
-      where: { createdById: admin.id },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-      include: { game: true, _count: { select: { teams: true } } },
-    }),
+    countTournaments(admin.id),
+    countTeams(admin.id),
+    countPlayers(admin.id),
+    countGames(),
+    getRecentTournaments(admin.id, 5),
   ]);
 
   const stats = [

@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { listGames } from "@/lib/dal/games";
 import { NewTournamentForm } from "./new-tournament-form";
 import { getServerTranslation } from "@/lib/i18n";
 
@@ -8,7 +8,7 @@ export async function generateMetadata() {
 }
 
 export default async function NewTournamentPage() {
-  const games = await prisma.game.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, kind: true } });
+  const games = await listGames();
   const { t } = await getServerTranslation();
 
   return (

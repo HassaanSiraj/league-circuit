@@ -7,12 +7,18 @@
 // per-match numbers and player tournament totals stay true to the source.
 // Run: npm run seed:pmgo
 import "dotenv/config"; // must load before the prisma singleton
+
+// Seeds must bypass pgbouncer — override before any module that touches
+// src/lib/prisma (generate.ts, match-engine.ts) initializes the pool client.
+// tsx compiles to CJS so this assignment runs before the import graph is set up.
+if (process.env.DIRECT_URL) process.env.DATABASE_URL = process.env.DIRECT_URL;
+
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { generateForStage } from "../../src/lib/generate";
 import { completeMatch } from "../../src/lib/match-engine";
 import { slugify } from "../../src/lib/slug";
-import { alreadySeeded, ensureAdmin, prisma } from "./util";
+import { alreadySeeded, disconnectPrisma, ensureAdmin, prisma } from "./util";
 
 interface PmgoData {
   event: {
@@ -77,14 +83,14 @@ async function main() {
 
   for (const t of data.teams) {
     const team = await prisma.team.create({
-      data: { name: t.name, tag: t.tag, country: t.country ?? null, createdById: admin.id },
+      data: { name: t.name, tag: t.tag, country: t.country ?? null, createdById: admin.id, tenantId: admin.id },
     });
     teamIdByName.set(t.name, team.id);
     const roster: { playerId: string; nickname: string; totalKills: number }[] = [];
     for (let i = 0; i < t.players.length; i++) {
       const p = t.players[i];
       const player = await prisma.player.create({
-        data: { name: p.name ?? p.nickname, nickname: p.nickname, createdById: admin.id },
+        data: { name: p.name ?? p.nickname, nickname: p.nickname, createdById: admin.id, tenantId: admin.id },
       });
       await prisma.teamMember.create({
         data: { teamId: team.id, playerId: player.id, role: i === 0 ? "CAPTAIN" : "PLAYER" },
@@ -109,6 +115,7 @@ async function main() {
       endAt: new Date(data.event.endDate),
       pointsConfig: data.pointsSystem,
       createdById: admin.id,
+      tenantId: admin.id,
       stages: {
         create: [{ name: "Grand Finals", type: "LEADERBOARD", order: 1, settings: { lobbies: data.matches.length } }],
       },
@@ -192,4 +199,4 @@ main()
     console.error(e);
     process.exitCode = 1;
   })
-  .finally(() => prisma.$disconnect());
+  .finally(() => disconnectPrisma());

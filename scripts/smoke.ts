@@ -17,11 +17,17 @@ async function makeTeams(n: number, prefix: string) {
         name: `${prefix} Team ${i}`,
         tag: `${prefix.slice(0, 2).toUpperCase()}${i}`,
         createdById: admin.id,
+        tenantId: admin.id,
         members: {
           create: Array.from({ length: 2 }, (_, j) => ({
             role: j === 0 ? ("CAPTAIN" as const) : ("PLAYER" as const),
             player: {
-              create: { name: `${prefix} P${i}-${j + 1}`, nickname: `${prefix}${i}x${j + 1}`, createdById: admin.id },
+              create: {
+                name: `${prefix} P${i}-${j + 1}`,
+                nickname: `${prefix}${i}x${j + 1}`,
+                createdById: admin.id,
+                tenantId: admin.id,
+              },
             },
           })),
         },
@@ -43,6 +49,7 @@ async function makeTournament(name: string, gameSlug: string, format: string, st
       format: format as never,
       status: "LIVE",
       createdById: admin.id,
+      tenantId: admin.id,
       pointsConfig:
         game.kind === "BATTLE_ROYALE"
           ? { placementPoints: [10, 6, 5, 4, 3, 2, 1], killPoints: 1 }
@@ -50,9 +57,12 @@ async function makeTournament(name: string, gameSlug: string, format: string, st
       stages: { create: stages as never },
       teams: { create: teamIds.map((id, i) => ({ teamId: id, seed: i + 1 })) },
     },
+  });
+  const full = await prisma.tournament.findUniqueOrThrow({
+    where: { id: t.id },
     include: { stages: { orderBy: { order: "asc" } }, teams: true },
   });
-  return t;
+  return full;
 }
 
 async function main() {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { getPublicMatchMeta, getPublicMatchFull } from "@/lib/dal/matches";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { Scorecard } from "@/components/scorecard";
 import { StatusBadge } from "@/components/status-badge";
@@ -17,42 +17,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string; matchId: string }>;
 }): Promise<Metadata> {
   const { slug, matchId } = await params;
-  const match = await prisma.match.findUnique({
-    where: { id: matchId },
-    select: {
-      name: true,
-      round: true,
-      position: true,
-      status: true,
-      stage: {
-        select: {
-          name: true,
-          tournament: {
-            select: {
-              slug: true,
-              name: true,
-              bannerUrl: true,
-              game: { select: { name: true } },
-            },
-          },
-        },
-      },
-      participants: {
-        select: {
-          team: {
-            select: {
-              team: {
-                select: {
-                  name: true,
-                  tag: true,
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
+  const match = await getPublicMatchMeta(matchId);
 
   if (!match || match.stage.tournament.slug !== slug) return {};
 
@@ -134,17 +99,7 @@ export async function generateMetadata({
 
 export default async function PublicMatchPage({ params }: { params: Promise<{ slug: string; matchId: string }> }) {
   const { slug, matchId } = await params;
-  const match = await prisma.match.findUnique({
-    where: { id: matchId },
-    include: {
-      stage: { include: { tournament: true } },
-      participants: {
-        orderBy: [{ placement: "asc" }, { slot: "asc" }],
-        include: { team: { include: { team: true } } },
-      },
-      playerStats: { where: { gameNumber: 0 }, include: { player: true } },
-    },
-  });
+  const match = await getPublicMatchFull(matchId);
   if (!match || match.stage.tournament.slug !== slug) notFound();
 
   const { t, locale } = await getServerTranslation();

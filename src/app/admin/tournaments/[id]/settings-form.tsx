@@ -3,6 +3,7 @@
 import { updateTournament } from "@/app/actions/tournaments";
 import { ActionForm, SubmitButton } from "@/components/action-form";
 import { ImageUpload } from "@/components/image-upload";
+import { PointsConfigEditor } from "@/components/points-config-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,9 @@ interface TournamentSettings {
   startAt: Date | null;
   maxTeams: number | null;
   pointsConfig: unknown;
+  game: {
+    kind: string;
+  };
 }
 
 function toLocalInput(d: Date | null) {
@@ -54,17 +58,13 @@ export function SettingsForm({ tournament }: { tournament: TournamentSettings })
         <Label htmlFor="s-rules">Rules</Label>
         <Textarea id="s-rules" name="rules" rows={5} defaultValue={tournament.rules ?? ""} />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="s-pointsConfig">Points config (JSON)</Label>
-        <Input
-          id="s-pointsConfig"
+      <div className="rounded-lg border bg-muted/10 p-4">
+        <PointsConfigEditor
           name="pointsConfig"
-          defaultValue={tournament.pointsConfig ? JSON.stringify(tournament.pointsConfig) : ""}
+          gameKind={tournament.game.kind as "BATTLE_ROYALE" | "HEAD_TO_HEAD" | "FREE_FOR_ALL"}
+          defaultValue={tournament.pointsConfig}
+          label="Points system"
         />
-        <p className="text-xs text-muted-foreground">
-          BR: {"{"}&quot;placementPoints&quot;:[10,6,5,4,3,2,1],&quot;killPoints&quot;:1{"}"} · League: {"{"}
-          &quot;win&quot;:3,&quot;draw&quot;:1,&quot;loss&quot;:0{"}"}
-        </p>
       </div>
       <ImageUpload name="bannerUrl" label="Banner" defaultValue={tournament.bannerUrl} />
       <SubmitButton className="justify-self-start">Save settings</SubmitButton>

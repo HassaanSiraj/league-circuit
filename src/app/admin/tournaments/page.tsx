@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { EntityAvatar } from "@/components/entity-avatar";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getServerTranslation } from "@/lib/i18n";
+import { listTournaments } from "@/lib/dal/tournaments";
 
 export async function generateMetadata() {
   const { t } = await getServerTranslation();
@@ -24,11 +24,7 @@ const formatMap: Record<string, string> = {
 
 export default async function TournamentsPage() {
   const admin = await requireAdmin();
-  const tournaments = await prisma.tournament.findMany({
-    where: { createdById: admin.id },
-    orderBy: { createdAt: "desc" },
-    include: { game: true, _count: { select: { teams: true } } },
-  });
+  const tournaments = await listTournaments(admin.id);
   const { t } = await getServerTranslation();
 
   return (

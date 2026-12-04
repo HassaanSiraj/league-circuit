@@ -1,35 +1,31 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { revalidateTournament } from "@/lib/revalidate";
 import * as engine from "@/lib/match-engine";
 import { num, opt, s, type ActionState } from "@/lib/form";
-
-// resolves the match AND verifies the caller owns its tournament
-async function ownedMatch(matchId: string) {
-  const admin = await requireAdmin();
-  const match = await prisma.match.findUnique({
-    where: { id: matchId },
-    include: { participants: true, stage: { include: { tournament: true } } },
-  });
-  if (!match || match.stage.tournament.createdById !== admin.id) return null;
-  return match;
-}
+import {
+  getMatch,
+  updateMatchParticipantScore,
+  upsertPlayerMatchStat,
+  updateMatchStatus,
+  updateMatchDetails as dalUpdateMatchDetails,
+} from "@/lib/dal/matches";
 
 // scores / placements / per-player stats - save without completing (live updates)
 export async function saveMatchReport(matchId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const match = await ownedMatch(matchId);
+  const admin = await requireAdmin();
+  const match = await getMatch(matchId, admin.id);
   if (!match) return { error: "Not your tournament." };
   if (match.status === "COMPLETED") return { error: "Match is completed - reopen it to edit." };
 
   for (const p of match.participants) {
     const score = num(formData, `score_${p.id}`);
     const placement = num(formData, `placement_${p.id}`);
-    await prisma.matchParticipant.update({
-      where: { id: p.id },
-      data: { score: score ?? p.score, placement: placement ?? p.placement },
-    });
+    const updates: { score?: number; placement?: number | null } = {};
+    if (score != null) updates.score = score;
+    if (placement != null) updates.placement = placement;
+    if (Object.keys(updates).length) await updateMatchParticipantScore(p.id, updates);
   }
 
   // player stat rows: ps_<playerId>_<field>
@@ -44,18 +40,11 @@ export async function saveMatchReport(matchId: string, _prev: ActionState, formD
     byPlayer.set(m[1], statObj);
   }
   for (const [playerId, stats] of byPlayer) {
-    await prisma.playerMatchStat.upsert({
-      where: { matchId_playerId_gameNumber: { matchId, playerId, gameNumber: 0 } },
-      update: stats,
-      create: { matchId, playerId, gameNumber: 0, ...stats },
-    });
+    await upsertPlayerMatchStat(matchId, playerId, stats);
   }
 
   if (match.status === "PENDING" || match.status === "SCHEDULED") {
-    await prisma.match.update({
-      where: { id: matchId },
-      data: { status: "LIVE", startedAt: match.startedAt ?? new Date() },
-    });
+    await updateMatchStatus(matchId, "LIVE", match.startedAt ?? new Date());
   }
   revalidateTournament(match.stage.tournamentId, match.stage.tournament.slug, { type: "score_update", matchId });
   return { ok: true };
@@ -66,7 +55,8 @@ export async function completeMatchAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const match = await ownedMatch(matchId);
+  const admin = await requireAdmin();
+  const match = await getMatch(matchId, admin.id);
   if (!match) return { error: "Not your tournament." };
   if (match.participants.length < 1) return { error: "No participants yet." };
 
@@ -88,16 +78,18 @@ export async function completeMatchAction(
 }
 
 export async function reopenMatchAction(matchId: string) {
-  const match = await ownedMatch(matchId);
+  const admin = await requireAdmin();
+  const match = await getMatch(matchId, admin.id);
   if (!match) return;
   await engine.reopenMatch(matchId);
   revalidateTournament(match.stage.tournamentId, match.stage.tournament.slug, { type: "match_reopened", matchId });
 }
 
 export async function setMatchLive(matchId: string) {
-  const match = await ownedMatch(matchId);
+  const admin = await requireAdmin();
+  const match = await getMatch(matchId, admin.id);
   if (!match) return;
-  await prisma.match.update({ where: { id: matchId }, data: { status: "LIVE", startedAt: new Date() } });
+  await updateMatchStatus(matchId, "LIVE", new Date());
   revalidateTournament(match.stage.tournamentId, match.stage.tournament.slug, { type: "match_live", matchId });
 }
 
@@ -106,21 +98,18 @@ export async function updateMatchDetails(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const match = await ownedMatch(matchId);
-  if (!match) return { error: "Not your tournament." };
+  const admin = await requireAdmin();
   const roomId = s(formData, "roomId");
   const roomPassword = s(formData, "roomPassword");
-  await prisma.match.update({
-    where: { id: matchId },
-    data: {
-      name: opt(formData, "name"),
-      scheduledAt: opt(formData, "scheduledAt") ? new Date(s(formData, "scheduledAt")) : null,
-      venue: opt(formData, "venue"),
-      bestOf: num(formData, "bestOf") ?? match.bestOf,
-      lobbyInfo: roomId || roomPassword ? { roomId, roomPassword } : undefined,
-      notes: opt(formData, "notes"),
-    },
+  const result = await dalUpdateMatchDetails(matchId, admin.id, {
+    name: opt(formData, "name"),
+    scheduledAt: opt(formData, "scheduledAt") ? new Date(s(formData, "scheduledAt")) : null,
+    venue: opt(formData, "venue"),
+    bestOf: num(formData, "bestOf") ?? undefined,
+    lobbyInfo: roomId || roomPassword ? { roomId, roomPassword } : undefined,
+    notes: opt(formData, "notes"),
   });
-  revalidateTournament(match.stage.tournamentId, match.stage.tournament.slug);
+  if (!result) return { error: "Not your tournament." };
+  revalidateTournament(result.stage.tournamentId, result.stage.tournament.slug);
   return { ok: true };
 }
